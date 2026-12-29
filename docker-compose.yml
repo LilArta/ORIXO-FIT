@@ -1,0 +1,62 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: orixo_fit
+      POSTGRES_USER: orixo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - orixo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orixo -d orixo_fit"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - orixo_redisdata:/data
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      BIND_ADDR: 0.0.0.0:8080
+      DATABASE_URL: postgres://orixo:${POSTGRES_PASSWORD}@postgres:5432/orixo_fit
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (min 32 chars) in .env}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://localhost}
+      MOCK_OTP_ENABLED: ${MOCK_OTP_ENABLED:-true}
+      ASSETS_CDN_BASE: ${ASSETS_CDN_BASE:-https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/main/data}
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      ORIXO_DOMAIN: ${ORIXO_DOMAIN:?Set ORIXO_DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/web_dist:/srv/orixo_web:ro
+      - orixo_caddy_data:/data
+      - orixo_caddy_config:/config
+
+volumes:
+  orixo_pgdata:
+  orixo_redisdata:
+  orixo_caddy_data:
+  orixo_caddy_config:

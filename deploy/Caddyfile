@@ -1,0 +1,21 @@
+{$ORIXO_DOMAIN} {
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy strict-origin-when-cross-origin
+        # Allow on-device Camera AI (ML Kit / MediaPipe) on iOS Safari & PWA
+        Permissions-Policy "camera=(self), microphone=()"
+    }
+
+    handle /api/* {
+        reverse_proxy backend:8080
+    }
+
+    handle {
+        root * /srv/orixo_web
+        try_files {path} /index.html
+        file_server
+    }
+}

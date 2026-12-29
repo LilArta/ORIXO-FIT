@@ -1,0 +1,126 @@
+{
+  "@@locale": "en",
+  "appTitle": "ORIXO-FIT",
+  "selectLanguageTitle": "Choose Your Language",
+  "selectLanguageSubtitle": "You can switch between English and Persian anytime in Settings.",
+  "continueBtn": "Continue",
+  "nextBtn": "Next",
+  "backBtn": "Back",
+  "getStartedBtn": "Get Started",
+  "skipBtn": "Skip",
+  "maleLabel": "Male",
+  "femaleLabel": "Female",
+  "genderRigChip": "3D Model: {gender}",
+  "@genderRigChip": {
+    "placeholders": {
+      "gender": { "type": "String" }
+    }
+  },
+  "silentCacheProgress": "Silent 3D Cache: {percent}%",
+  "@silentCacheProgress": {
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
+  "silentCacheReady": "3D Offline Pack Ready ({mb} MB)",
+  "@silentCacheReady": {
+    "placeholders": {
+      "mb": { "type": "String" }
+    }
+  },
+  "slide1Title": "684 Interactive 3D\nExercises Offline",
+  "slide1Subtitle": "Rotate 360°, isolate target muscles, and compare right vs. wrong form — cached for your selected 3D body.",
+  "slide2Title": "Solo Leveling\nCamera AI Counter",
+  "slide2Subtitle": "100% on-device pose detection counts full-ROM reps at home and levels up your Hunter Rank from E to S.",
+  "slide3Title": "Coach Plans, Diet\n& Monthly Ranks",
+  "slide3Subtitle": "Link your coach with one profile code for workouts & meal plans, or build your own pro gym tracker.",
+  "loginTitleEn": "Sign In to ORIXO-FIT",
+  "registerTitleEn": "Create Your Hunter Account",
+  "switchToRegister": "New here? Create an account",
+  "switchToLogin": "Already have an account? Sign in",
+  "usernameLabel": "Username",
+  "emailLabel": "Email Address",
+  "identifierLabel": "Username or Email",
+  "passwordLabel": "Password (min 8 chars)",
+  "loginBtn": "Sign In",
+  "registerBtn": "Create Account",
+  "loginTitleFa": "Sign In with Mobile",
+  "phoneLabel": "Iranian Mobile Number (09...)",
+  "sendOtpBtn": "Send Verification Code",
+  "verifyOtpBtn": "Verify & Continue",
+  "otpCodeLabel": "6-Digit Code",
+  "devOtpBannerTitle": "Dev Auto-Code (SMS Gateway Not Connected)",
+  "devOtpTapFill": "Tap to auto-fill: {code}",
+  "@devOtpTapFill": {
+    "placeholders": {
+      "code": { "type": "String" }
+    }
+  },
+  "profileSetupTitle": "Build Your Athlete Profile",
+  "profileSetupSubtitle": "Used to tailor your 3D body model, BMI insights, and safe starting quests.",
+  "displayNameLabel": "Display Name",
+  "heightLabel": "Height (cm)",
+  "weightLabel": "Weight (kg)",
+  "bmiReadout": "BMI: {bmi}",
+  "@bmiReadout": {
+    "placeholders": {
+      "bmi": { "type": "String" }
+    }
+  },
+  "fitnessLevelLabel": "Experience Level",
+  "levelBeginner": "Beginner",
+  "levelIntermediate": "Intermediate",
+  "levelAdvanced": "Advanced",
+  "capabilitiesHeading": "Your Capabilities (No Forced Limits)",
+  "canJumpQuestion": "Comfortable with light jumping moves (e.g. Burpees)?",
+  "canPushupQuestion": "Can you do 5+ standard floor push-ups?",
+  "jointSensitivitiesLabel": "Joint Sensitivities (for 1-Tap Swap)",
+  "jointWrist": "Wrist",
+  "jointArm": "Arm / Elbow",
+  "jointShoulder": "Shoulder",
+  "jointKnee": "Knee",
+  "jointAnkle": "Ankle",
+  "jointBack": "Lower Back",
+  "awakeningTitle": "System Awakening",
+  "awakeningSubtitle": "Caching your {gender} 3D rig, skin, and 684-exercise catalog for offline gym use...",
+  "@awakeningSubtitle": {
+    "placeholders": {
+      "gender": { "type": "String" }
+    }
+  },
+  "enterDashboardBtn": "Enter ORIXO-FIT",
+  "dashboardGreeting": "Hi, {name}",
+  "@dashboardGreeting": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "hunterRankBadge": "RANK {rank}",
+  "@hunterRankBadge": {
+    "placeholders": {
+      "rank": { "type": "String" }
+    }
+  },
+  "activePlanTitle": "Phase 0 Ready · 684 3D Offline Engine",
+  "activePlanSub": "Gender-filtered rig cached • Dual Auth active",
+  "dailyQuestTitle": "Solo Leveling Daily Quest",
+  "swapExerciseBtn": "Swap",
+  "swapSheetTitle": "Can''t do this exercise? Swap safely",
+  "swapSheetSub": "Pick the reason — ORIXO-FIT swaps it to an exercise targeting the same primary muscle safely:",
+  "swapReasonTooHard": "Too Hard (Easier Tier)",
+  "swapReasonNoEquip": "No Equipment Available",
+  "swappedSuccess": "Swapped to: {exercise}",
+  "@swappedSuccess": {
+    "placeholders": {
+      "exercise": { "type": "String" }
+    }
+  },
+  "navHome": "Home",
+  "navGym": "Gym",
+  "navQuests": "Quests",
+  "navProfile": "Profile",
+  "phase1ComingSoon": "Phase 1: 684 3D Gym Builder & Smart Rest Timer",
+  "phase2ComingSoon": "Phase 2: On-Device Camera AI Rep Counter",
+  "logoutBtn": "Sign Out",
+  "languageSettingLabel": "App Language"
+}

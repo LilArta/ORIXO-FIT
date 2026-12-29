@@ -1,0 +1,22 @@
+# Rust
+backend/target/
+backend/.env
+
+# Flutter / Dart
+apps/orixo_app/.dart_tool/
+apps/orixo_app/.packages
+apps/orixo_app/build/
+apps/orixo_app/.flutter-plugins
+apps/orixo_app/.flutter-plugins-dependencies
+apps/orixo_app/android/.gradle/
+apps/orixo_app/ios/Pods/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+!backend/.env.example
+
+# OS / Editor
+.DS_Store
+*.log

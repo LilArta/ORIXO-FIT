@@ -1,0 +1,367 @@
+import 'package:material_ui/material_ui.dart';
+
+/// ORIXO-FIT Locked Design Tokens — Theme 4: Tactile Carbon 3D + Volt Lime + Calorie Rays
+abstract final class OrixoColors {
+  static const Color bgObsidian = Color(0xFF070906);
+  static const Color bgDeepest = Color(0xFF050605);
+  static const Color carbonTop = Color(0xFF171B14);
+  static const Color carbonBottom = Color(0xFF0D100B);
+  static const Color pillTop = Color(0xFF1C2118);
+  static const Color pillBottom = Color(0xFF0E110C);
+
+  static const Color voltLime = Color(0xFFC2FF0A);
+  static const Color voltLimeLight = Color(0xFFCCFF1A);
+  static const Color voltLimeDeep = Color(0xFF99DB00);
+  static const Color oliveGlow = Color(0xFF4A720C);
+  static const Color cobaltAccent = Color(0xFF3B82F6);
+
+  static const Color textPrimary = Color(0xFFF6FAF0);
+  static const Color textSecondary = Color(0xFFD5E2C8);
+  static const Color textMuted = Color(0xFF94A38A);
+  static const Color textOnVolt = Color(0xFF080B05);
+
+  static const Color borderSubtle = Color(0x16FFFFFF);
+  static const Color borderLimeSoft = Color(0x38C2FF0A);
+}
+
+ThemeData buildOrixoTheme() {
+  return ThemeData(
+    brightness: Brightness.dark,
+    fontFamily: 'Vazirmatn',
+    scaffoldBackgroundColor: OrixoColors.bgObsidian,
+    colorScheme: const ColorScheme.dark(
+      primary: OrixoColors.voltLime,
+      onPrimary: OrixoColors.textOnVolt,
+      secondary: OrixoColors.voltLimeDeep,
+      onSecondary: OrixoColors.textOnVolt,
+      surface: OrixoColors.carbonTop,
+      onSurface: OrixoColors.textPrimary,
+      outline: OrixoColors.borderSubtle,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: OrixoColors.carbonBottom,
+      hintStyle: const TextStyle(color: OrixoColors.textMuted, fontSize: 13),
+      labelStyle: const TextStyle(color: OrixoColors.textSecondary, fontSize: 13),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: const BorderSide(color: OrixoColors.borderSubtle),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: const BorderSide(color: OrixoColors.borderSubtle),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: const BorderSide(color: OrixoColors.voltLime, width: 1.5),
+      ),
+    ),
+  );
+}
+
+/// STRICT ORIXO RTL RULE: Never mirror icons in Persian RTL mode.
+/// All icons keep their exact English/LTR orientation across every screen.
+class OrixoIcon extends StatelessWidget {
+  const OrixoIcon(
+    this.icon, {
+    super.key,
+    this.size,
+    this.color,
+  });
+
+  final IconData icon;
+  final double? size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Icon(icon, size: size, color: color),
+    );
+  }
+}
+
+/// Signature Calorie-Screen Smoked Diagonal Olive-Lime Caustic Light-Rays Background.
+class CalorieRaysBackground extends StatelessWidget {
+  const CalorieRaysBackground({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: OrixoColors.bgObsidian,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: [0.0, 0.36, 0.72, 1.0],
+          colors: [
+            Color(0xFF283D09),
+            Color(0xFF131D09),
+            Color(0xFF080A06),
+            Color(0xFF050605),
+          ],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(painter: _CalorieRaysPainter()),
+            ),
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _CalorieRaysPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final glowLeft = Paint()
+      ..shader = const RadialGradient(
+        center: Alignment(-0.55, -0.82),
+        radius: 0.95,
+        colors: [
+          Color(0x58A6E814),
+          Color(0x224A720C),
+          Color(0x00000000),
+        ],
+      ).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, glowLeft);
+
+    final glowRight = Paint()
+      ..shader = const RadialGradient(
+        center: Alignment(0.68, -0.88),
+        radius: 0.85,
+        colors: [
+          Color(0x4CB8FF16),
+          Color(0x1C3B5D0A),
+          Color(0x00000000),
+        ],
+      ).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, glowRight);
+
+    // Soft diagonal caustic shafts mimicking the reference Calorie backdrop
+    final shaftPaint = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment(-0.9, -1.0),
+        end: Alignment(0.9, 0.45),
+        stops: [0.0, 0.18, 0.34, 0.50, 0.66, 0.82, 1.0],
+        colors: [
+          Color(0x00000000),
+          Color(0x269CE014),
+          Color(0x00000000),
+          Color(0x2284C612),
+          Color(0x00000000),
+          Color(0x24B0F516),
+          Color(0x00000000),
+        ],
+      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height * 0.62));
+    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height * 0.62), shaftPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Full-bleed Volt-Lime Onboarding Backdrop (Left Reference Screen).
+class OnboardingVoltBackground extends StatelessWidget {
+  const OnboardingVoltBackground({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Color(0xFF060805),
+        gradient: RadialGradient(
+          center: Alignment(0.0, -0.62),
+          radius: 1.15,
+          stops: [0.0, 0.38, 0.72, 1.0],
+          colors: [
+            Color(0xFF9BE800),
+            Color(0xFF629F00),
+            Color(0xFF1F3404),
+            Color(0xFF060805),
+          ],
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Sculpted Tactile Carbon 3D Card (Theme 4 signature surface).
+class TactileCarbonCard extends StatelessWidget {
+  const TactileCarbonCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.borderRadius = 24,
+    this.highlightBorder = false,
+    this.onTap,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final double borderRadius;
+  final bool highlightBorder;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final box = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(borderRadius),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [OrixoColors.carbonTop, OrixoColors.carbonBottom],
+        ),
+        border: Border.all(
+          color: highlightBorder ? OrixoColors.voltLime : OrixoColors.borderSubtle,
+          width: highlightBorder ? 1.5 : 1,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0xB8000000),
+            offset: Offset(6, 8),
+            blurRadius: 18,
+          ),
+          BoxShadow(
+            color: Color(0x14B9FF18),
+            offset: Offset(-3, -3),
+            blurRadius: 10,
+          ),
+        ],
+      ),
+      child: child,
+    );
+
+    if (onTap == null) return box;
+    return GestureDetector(onTap: onTap, child: box);
+  }
+}
+
+/// Sculpted Raised Volt-Lime Primary Button (Theme 4 CTA).
+class TactileVoltButton extends StatelessWidget {
+  const TactileVoltButton({
+    super.key,
+    required this.onPressed,
+    required this.child,
+    this.height = 54,
+    this.borderRadius = 22,
+  });
+
+  final VoidCallback? onPressed;
+  final Widget child;
+  final double height;
+  final double borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final disabled = onPressed == null;
+    return Opacity(
+      opacity: disabled ? 0.5 : 1.0,
+      child: GestureDetector(
+        onTap: onPressed,
+        child: Container(
+          height: height,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(borderRadius),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [OrixoColors.voltLimeLight, OrixoColors.voltLimeDeep],
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x99000000),
+                offset: Offset(4, 7),
+                blurRadius: 16,
+              ),
+              BoxShadow(
+                color: Color(0x38C2FF0A),
+                offset: Offset(0, 0),
+                blurRadius: 14,
+              ),
+            ],
+          ),
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(
+              color: OrixoColors.textOnVolt,
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sculpted Dark Carbon Tactile Pill Button.
+class TactilePillButton extends StatelessWidget {
+  const TactilePillButton({
+    super.key,
+    required this.onPressed,
+    required this.child,
+    this.height = 48,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16),
+    this.selected = false,
+  });
+
+  final VoidCallback? onPressed;
+  final Widget child;
+  final double height;
+  final EdgeInsetsGeometry padding;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onPressed,
+      child: Container(
+        height: height,
+        padding: padding,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [OrixoColors.pillTop, OrixoColors.pillBottom],
+          ),
+          border: Border.all(
+            color: selected ? OrixoColors.voltLime : OrixoColors.borderSubtle,
+            width: selected ? 1.5 : 1,
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0xB3000000),
+              offset: Offset(4, 5),
+              blurRadius: 10,
+            ),
+            BoxShadow(
+              color: Color(0x14B9FF18),
+              offset: Offset(-2, -2),
+              blurRadius: 6,
+            ),
+          ],
+        ),
+        child: child,
+      ),
+    );
+  }
+}
