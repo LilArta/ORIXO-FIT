@@ -121,17 +121,12 @@
         }
       });
 
-      // Gyroscope / DeviceOrientation tilt stream for subtle 3D parallax on mobile PWA
+      // Gyroscope / DeviceOrientation tilt stream for subtle 3D parallax on mobile PWA.
+      // Never prompts on Dashboard; on iOS prompts at most ONCE (persisted in localStorage).
       var gyroListeners = [];
-      var gyroPermissionRequested = false;
-
-      window.__orixoAddGyroListener = function (cb) {
-        gyroListeners.push(cb);
-      };
-      window.__orixoRemoveGyroListener = function (cb) {
-        var idx = gyroListeners.indexOf(cb);
-        if (idx !== -1) gyroListeners.splice(idx, 1);
-      };
+      var gyroAttached = false;
+      var gyroHookRegistered = false;
+      var MOTION_KEY = 'orixo_motion_prompted_v2';
 
       function handleOrientation(e) {
         if (e.gamma == null || e.beta == null || gyroListeners.length === 0) return;
@@ -142,24 +137,44 @@
         }
       }
 
-      if (window.DeviceOrientationEvent) {
+      function attachOrientationIfNeeded() {
+        if (gyroAttached || !window.DeviceOrientationEvent) return;
         if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+          // On iOS Safari/PWA, only prompt once ever, and only when a gyro screen is active.
+          var alreadyPrompted = false;
+          try { alreadyPrompted = window.localStorage.getItem(MOTION_KEY) === '1'; } catch (e) {}
+          if (alreadyPrompted || gyroHookRegistered) return;
+          gyroHookRegistered = true;
           window.addEventListener('touchend', function reqOnce() {
-            if (gyroPermissionRequested) return;
-            gyroPermissionRequested = true;
             window.removeEventListener('touchend', reqOnce);
+            if (gyroListeners.length === 0) {
+              gyroHookRegistered = false;
+              return;
+            }
+            try { window.localStorage.setItem(MOTION_KEY, '1'); } catch (e) {}
             window.DeviceOrientationEvent.requestPermission()
               .then(function (state) {
-                if (state === 'granted') {
+                if (state === 'granted' && !gyroAttached) {
+                  gyroAttached = true;
                   window.addEventListener('deviceorientation', handleOrientation);
                 }
               })
               .catch(function () {});
           }, { passive: true });
         } else {
+          gyroAttached = true;
           window.addEventListener('deviceorientation', handleOrientation);
         }
       }
+
+      window.__orixoAddGyroListener = function (cb) {
+        gyroListeners.push(cb);
+        attachOrientationIfNeeded();
+      };
+      window.__orixoRemoveGyroListener = function (cb) {
+        var idx = gyroListeners.indexOf(cb);
+        if (idx !== -1) gyroListeners.splice(idx, 1);
+      };
 
       if (window.visualViewport) {
         window.visualViewport.addEventListener('resize', function () {

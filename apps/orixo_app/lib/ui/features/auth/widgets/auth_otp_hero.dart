@@ -69,7 +69,12 @@ class _DotMatrixPainter extends CustomPainter {
 /// + Rotating Dashed Orbital Track with Glowing Orb.
 /// Pauses continuous ticking automatically in `flutter_test` so `pumpAndSettle()` never stalls.
 class AuthSecurityShieldRadar extends StatefulWidget {
-  const AuthSecurityShieldRadar({super.key});
+  const AuthSecurityShieldRadar({
+    super.key,
+    this.compact = false,
+  });
+
+  final bool compact;
 
   @override
   State<AuthSecurityShieldRadar> createState() =>
@@ -106,20 +111,25 @@ class _AuthSecurityShieldRadarState extends State<AuthSecurityShieldRadar>
 
   @override
   Widget build(BuildContext context) {
-    final floatY = math.sin(_elapsedSec * 1.85) * 4.5;
+    final floatY = math.sin(_elapsedSec * 1.85) * (widget.compact ? 2.5 : 4.0);
     final orbitAngle = _elapsedSec * 0.52;
     final radar1 = (_elapsedSec / 2.8) % 1.0;
     final radar2 = ((_elapsedSec + 1.4) / 2.8) % 1.0;
+    final stageSize = widget.compact ? 84.0 : 122.0;
+    final badgeSize = widget.compact ? 50.0 : 64.0;
+    final iconSize = widget.compact ? 24.0 : 30.0;
 
-    return SizedBox(
-      width: 148,
-      height: 148,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      width: stageSize,
+      height: stageSize,
       child: Stack(
         alignment: Alignment.center,
         children: [
           // Radar waves + dashed orbit track + rotating glowing orb
           CustomPaint(
-            size: const Size(148, 148),
+            size: Size(stageSize, stageSize),
             painter: _RadarOrbitPainter(
               radar1: radar1,
               radar2: radar2,
@@ -130,11 +140,13 @@ class _AuthSecurityShieldRadarState extends State<AuthSecurityShieldRadar>
           // Sculpted 3D Carbon Security Shield Badge
           Transform.translate(
             offset: Offset(0, floatY),
-            child: Container(
-              width: 72,
-              height: 72,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              width: badgeSize,
+              height: badgeSize,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(widget.compact ? 16 : 20),
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -147,19 +159,19 @@ class _AuthSecurityShieldRadarState extends State<AuthSecurityShieldRadar>
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0xD9000000),
-                    offset: Offset(0, 12),
-                    blurRadius: 26,
+                    offset: Offset(0, 10),
+                    blurRadius: 22,
                   ),
                   BoxShadow(
                     color: Color(0x38C2FF0A),
-                    blurRadius: 24,
+                    blurRadius: 20,
                   ),
                 ],
               ),
-              child: const Center(
+              child: Center(
                 child: OrixoIcon(
                   Icons.verified_user_outlined,
-                  size: 33,
+                  size: iconSize,
                   color: OrixoColors.voltLime,
                 ),
               ),
@@ -182,9 +194,9 @@ class _RadarOrbitPainter extends CustomPainter {
   final double radar2;
   final double orbitAngle;
 
-  void _drawRadarWave(Canvas canvas, Offset center, double t) {
+  void _drawRadarWave(Canvas canvas, Offset center, double maxR, double t) {
     final eased = Curves.easeOutCubic.transform(t);
-    final radius = 38.0 + eased * 34.0;
+    final radius = maxR * 0.52 + eased * (maxR * 0.46);
     final opacity = (1.0 - eased).clamp(0.0, 1.0) * 0.52;
     if (opacity <= 0.01) return;
     canvas.drawCircle(
@@ -200,13 +212,14 @@ class _RadarOrbitPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
+    final maxR = math.min(size.width, size.height) / 2;
 
     // 1. Two staggered expanding Volt-Lime radar waves
-    _drawRadarWave(canvas, center, radar1);
-    _drawRadarWave(canvas, center, radar2);
+    _drawRadarWave(canvas, center, maxR, radar1);
+    _drawRadarWave(canvas, center, maxR, radar2);
 
     // 2. Dashed circular orbital track
-    const orbitRadius = 60.0;
+    final orbitRadius = maxR * 0.81;
     const segments = 30;
     const step = (math.pi * 2) / segments;
     final dashPaint = Paint()

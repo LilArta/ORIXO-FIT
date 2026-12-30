@@ -41,6 +41,7 @@ class _AuthScreenState extends State<AuthScreen>
   final _otpFieldKey = GlobalKey();
 
   bool _isPhoneFocused = false;
+  bool _isOtpFocused = false;
   bool _otpSent = false;
   String? _mockSmsCode;
   bool _loading = false;
@@ -56,13 +57,18 @@ class _AuthScreenState extends State<AuthScreen>
   void initState() {
     super.initState();
     _phoneFocus.addListener(_handleFocusChange);
+    _otpFocus.addListener(_handleFocusChange);
   }
 
   void _handleFocusChange() {
     if (!mounted) return;
     final phoneF = _phoneFocus.hasFocus;
-    if (_isPhoneFocused != phoneF) {
-      setState(() => _isPhoneFocused = phoneF);
+    final otpF = _otpFocus.hasFocus;
+    if (_isPhoneFocused != phoneF || _isOtpFocused != otpF) {
+      setState(() {
+        _isPhoneFocused = phoneF;
+        _isOtpFocused = otpF;
+      });
     }
   }
 
@@ -71,8 +77,11 @@ class _AuthScreenState extends State<AuthScreen>
     if (!mounted) return;
     if (_phoneFocus.hasFocus) _phoneFocus.unfocus();
     if (_otpFocus.hasFocus) _otpFocus.unfocus();
-    if (_isPhoneFocused) {
-      setState(() => _isPhoneFocused = false);
+    if (_isPhoneFocused || _isOtpFocused) {
+      setState(() {
+        _isPhoneFocused = false;
+        _isOtpFocused = false;
+      });
     }
   }
 
@@ -80,6 +89,7 @@ class _AuthScreenState extends State<AuthScreen>
   void dispose() {
     _cooldownTimer?.cancel();
     _phoneFocus.removeListener(_handleFocusChange);
+    _otpFocus.removeListener(_handleFocusChange);
     _phoneFocus.dispose();
     _otpFocus.dispose();
     _phoneCtrl.dispose();
@@ -321,10 +331,15 @@ class _AuthScreenState extends State<AuthScreen>
         LayoutBuilder(
           builder: (context, constraints) {
             double topSpacer;
+            final otpKeyboardActive = _otpSent &&
+                (_isOtpFocused || MediaQuery.viewInsetsOf(context).bottom > 40);
             if (_otpSent) {
-              // Stage 2 (OTP): clean vertical layout below top mock banner / edit pencil
-              topSpacer =
-                  showMockBanner ? (safe.top + 112) : (safe.top + 74);
+              // Stage 2 (OTP): lifts cleanly so ALL 5 tiles stay completely ABOVE the iOS keyboard!
+              if (otpKeyboardActive) {
+                topSpacer = showMockBanner ? (safe.top + 82) : (safe.top + 28);
+              } else {
+                topSpacer = showMockBanner ? (safe.top + 96) : (safe.top + 64);
+              }
             } else {
               // Stage 1 (Phone): anchored below floating glass pills, stable during Focus Mode
               final normalTop = (constraints.maxHeight * 0.43)
@@ -398,12 +413,18 @@ class _AuthScreenState extends State<AuthScreen>
                             ),
                           )
                         else
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 18),
+                          AnimatedPadding(
+                            duration: const Duration(milliseconds: 240),
+                            curve: Curves.easeOutCubic,
+                            padding: EdgeInsets.only(
+                              bottom: otpKeyboardActive ? 10 : 14,
+                            ),
                             child: Column(
                               children: [
-                                const AuthSecurityShieldRadar(),
-                                const SizedBox(height: 8),
+                                AuthSecurityShieldRadar(
+                                  compact: otpKeyboardActive,
+                                ),
+                                SizedBox(height: otpKeyboardActive ? 4 : 6),
                                 AnimatedSwitcher(
                                   duration: const Duration(milliseconds: 240),
                                   child: Text(
@@ -412,24 +433,26 @@ class _AuthScreenState extends State<AuthScreen>
                                         : 'تایید هویت سریع',
                                     key: ValueKey('otp_title_$_otpPhase'),
                                     textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontSize: 21,
+                                    style: TextStyle(
+                                      fontSize: otpKeyboardActive ? 18 : 20,
                                       fontWeight: FontWeight.w900,
                                       color: OrixoColors.textPrimary,
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 5),
-                                Text(
-                                  _otpPhase == OtpVisualPhase.success
-                                      ? 'در حال ورود به اوریکسوفیت...'
-                                      : 'کد ۵ رقمی پیامک‌شده را وارد کنید',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    color: OrixoColors.textMuted,
+                                if (!otpKeyboardActive) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _otpPhase == OtpVisualPhase.success
+                                        ? 'در حال ورود به اوریکسوفیت...'
+                                        : 'کد ۵ رقمی پیامک‌شده را وارد کنید',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: OrixoColors.textMuted,
+                                    ),
                                   ),
-                                ),
+                                ],
                               ],
                             ),
                           ),
