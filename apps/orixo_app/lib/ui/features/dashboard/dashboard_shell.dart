@@ -629,11 +629,12 @@ class _DashboardShellState extends State<DashboardShell> {
                   ),
                 ),
 
-                // Floating Curved-Notch Bottom Navbar (Video 2 choreography)
+                // Floating Two-Piece Bottom Navbar (low sleek anchor above home indicator)
                 Positioned(
                   left: 18,
                   right: 18,
-                  bottom: safe.bottom + 6,
+                  bottom: (safe.bottom > 16.0 ? safe.bottom - 10.0 : 8.0)
+                      .clamp(8.0, 16.0),
                   child: Center(
                     child: OrixoFloatingNavbar(
                       items: navItems,

@@ -54,9 +54,9 @@ class _OrixoFloatingNavbarState extends State<OrixoFloatingNavbar>
 
   static const double _barHeight = 62.0;
   static const double _topOrbSpace = 16.0;
-  static const double _fabSize = 60.0;
-  static const double _pillInnerPadX = 12.0;
-  static const double _pillCornerRadius = 20.0;
+  static const double _fabSize = 62.0;
+  static const double _pillInnerPadX = 18.0;
+  static const double _pillCornerRadius = 31.0; // Full stadium semicircle ends!
 
   @override
   void initState() {
@@ -367,12 +367,12 @@ class _FourTabCurvedPillPainter extends CustomPainter {
   Path _buildPillPath(Size size) {
     final w = size.width;
     final h = size.height;
-    final r = cornerRadius;
+    final r = math.min(cornerRadius, h / 2.0);
 
-    // Subtle dimple width compact enough to sit cleanly inside [r, w - r] for ALL 4 icons
-    const dimpleHalfW = 17.0;
-    final minX = r + dimpleHalfW + 1.0;
-    final maxX = w - r - dimpleHalfW - 1.0;
+    // Compact dimple width sits cleanly inside [r, w - r] on full stadium pill for ALL 4 icons
+    const dimpleHalfW = 15.5;
+    final minX = r + dimpleHalfW + 0.5;
+    final maxX = w - r - dimpleHalfW - 0.5;
     final cx = dimpleX.clamp(minX, maxX);
 
     final path = Path()..moveTo(r, 0);
@@ -396,21 +396,21 @@ class _FourTabCurvedPillPainter extends CustomPainter {
       0,
     );
 
-    // Top-right corner
+    // Full smooth semicircular right endcap
     path.lineTo(w - r, 0);
-    path.quadraticBezierTo(w, 0, w, r);
+    path.arcToPoint(
+      Offset(w - r, h),
+      radius: Radius.circular(r),
+      clockwise: true,
+    );
 
-    // Right edge & bottom-right corner
-    path.lineTo(w, h - r);
-    path.quadraticBezierTo(w, h, w - r, h);
-
-    // Bottom edge & bottom-left corner
+    // Bottom edge & full smooth semicircular left endcap
     path.lineTo(r, h);
-    path.quadraticBezierTo(0, h, 0, h - r);
-
-    // Left edge & top-left corner
-    path.lineTo(0, r);
-    path.quadraticBezierTo(0, 0, r, 0);
+    path.arcToPoint(
+      Offset(r, 0),
+      radius: Radius.circular(r),
+      clockwise: true,
+    );
 
     path.close();
     return path;

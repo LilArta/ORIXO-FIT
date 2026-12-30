@@ -28,7 +28,7 @@ ThemeData buildOrixoTheme() {
   return ThemeData(
     brightness: Brightness.dark,
     fontFamily: 'ModamPro',
-    scaffoldBackgroundColor: OrixoColors.bgObsidian,
+    scaffoldBackgroundColor: OrixoColors.bgDeepest,
     colorScheme: const ColorScheme.dark(
       primary: OrixoColors.voltLime,
       onPrimary: OrixoColors.textOnVolt,
