@@ -4,7 +4,6 @@ import '../../features/auth/auth_screen.dart';
 import '../../features/dashboard/dashboard_shell.dart';
 import '../../features/onboarding/intro_carousel_screen.dart';
 import '../../features/onboarding/profile_setup_screen.dart';
-import '../../features/onboarding/system_awakening_screen.dart';
 import '../state/app_controller.dart';
 
 GoRouter buildAppRouter(OrixoAppController controller) {
@@ -35,9 +34,10 @@ GoRouter buildAppRouter(OrixoAppController controller) {
         path: '/profile-setup',
         builder: (context, state) => ProfileSetupScreen(controller: controller),
       ),
+      // System Awakening screen removed — gender 3D assets pre-cache silently in background
       GoRoute(
         path: '/awakening',
-        builder: (context, state) => SystemAwakeningScreen(controller: controller),
+        redirect: (context, state) => '/dashboard',
       ),
       GoRoute(
         path: '/dashboard',

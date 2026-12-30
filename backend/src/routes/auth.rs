@@ -1,4 +1,10 @@
-use axum::{Json, extract::State};
+use std::net::SocketAddr;
+
+use axum::{
+    Json,
+    extract::{ConnectInfo, State},
+    http::HeaderMap,
+};
 use chrono::{Duration, Utc};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -6,9 +12,10 @@ use uuid::Uuid;
 use crate::{
     AppState,
     auth::{
-        ACCESS_TOKEN_TTL_SECS, OTP_MAX_ATTEMPTS, OTP_TTL_SECS, REFRESH_TOKEN_TTL_DAYS,
-        constant_time_eq_hex, generate_otp_code, generate_refresh_token, hash_password,
-        issue_access_token, normalize_ir_phone, sha256_hex, verify_password,
+        ACCESS_TOKEN_TTL_SECS, OTP_CODE_LEN, OTP_MAX_ATTEMPTS, OTP_MAX_PER_HOUR_PER_PHONE,
+        OTP_RESEND_COOLDOWN_SECS, OTP_TTL_SECS, REFRESH_TOKEN_TTL_DAYS, constant_time_eq_hex,
+        generate_otp_code, generate_refresh_token, hash_password, issue_access_token,
+        normalize_ir_phone, sha256_hex, verify_password,
     },
     error::AppError,
     models::{
@@ -25,12 +32,89 @@ const USER_SELECT_COLUMNS: &str = r#"
     joint_sensitivities, onboarding_completed, hunter_rank, xp, created_at
 "#;
 
+fn extract_client_ip(headers: &HeaderMap, peer: SocketAddr) -> String {
+    if let Some(real_ip) = headers
+        .get("x-real-ip")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        return real_ip.to_string();
+    }
+    if let Some(xff) = headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.split(',').next())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        return xff.to_string();
+    }
+    peer.ip().to_string()
+}
+
 pub async fn request_otp(
     State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Json(payload): Json<OtpRequestPayload>,
 ) -> Result<Json<OtpRequestResponse>, AppError> {
     let phone_e164 = normalize_ir_phone(&payload.phone)?;
     let _lang = validate_language(&payload.language)?;
+    let client_ip = extract_client_ip(&headers, peer);
+
+    // 1. Atomic in-memory anti-spam guard (blocks concurrent bursts & IP rotation)
+    state.otp_limiter.check_and_record(&phone_e164, &client_ip)?;
+
+    // 2. Persistent DB-level 120-second cooldown check (survives restarts & multi-node)
+    let recent_remaining: Option<i64> = sqlx::query_scalar(
+        r#"
+        SELECT GREATEST(
+            1,
+            CEIL(EXTRACT(EPOCH FROM (created_at + make_interval(secs => $2) - NOW())))::bigint
+        )
+        FROM otp_codes
+        WHERE phone_e164 = $1
+          AND created_at > NOW() - make_interval(secs => $2)
+        ORDER BY created_at DESC
+        LIMIT 1
+        "#,
+    )
+    .bind(&phone_e164)
+    .bind(OTP_RESEND_COOLDOWN_SECS as f64)
+    .fetch_optional(&state.pool)
+    .await?;
+
+    if let Some(remaining) = recent_remaining {
+        return Err(AppError::RateLimited {
+            message: format!(
+                "برای دریافت مجدد کد تایید لطفاً {remaining} ثانیه صبر کنید."
+            ),
+            retry_after_seconds: remaining,
+        });
+    }
+
+    // 3. Persistent DB-level hourly ceiling per phone number (prevents SMS panel drain)
+    let hourly_count: i64 = sqlx::query_scalar(
+        r#"
+        SELECT COUNT(*)
+        FROM otp_codes
+        WHERE phone_e164 = $1
+          AND created_at > NOW() - INTERVAL '1 hour'
+        "#,
+    )
+    .bind(&phone_e164)
+    .fetch_one(&state.pool)
+    .await?;
+
+    if hourly_count >= OTP_MAX_PER_HOUR_PER_PHONE as i64 {
+        return Err(AppError::RateLimited {
+            message:
+                "سقف ارسال کد برای این شماره در ساعت گذشته پر شده است. لطفاً بعداً تلاش کنید."
+                    .to_string(),
+            retry_after_seconds: OTP_RESEND_COOLDOWN_SECS,
+        });
+    }
 
     let code = generate_otp_code();
     let code_hash = sha256_hex(&format!("{phone_e164}:{code}"));
@@ -56,6 +140,7 @@ pub async fn request_otp(
     Ok(Json(OtpRequestResponse {
         phone_e164,
         expires_in_seconds: OTP_TTL_SECS,
+        retry_after_seconds: OTP_RESEND_COOLDOWN_SECS,
         dev_otp_preview,
     }))
 }
@@ -76,8 +161,10 @@ pub async fn verify_otp(
         .filter(|c| c.is_ascii_digit())
         .collect();
 
-    if clean_code.len() != 6 {
-        return Err(AppError::Validation("OTP code must be 6 digits".to_string()));
+    if clean_code.len() != OTP_CODE_LEN {
+        return Err(AppError::Validation(format!(
+            "OTP code must be {OTP_CODE_LEN} digits"
+        )));
     }
 
     let row: Option<(Uuid, String, i16, chrono::DateTime<Utc>)> = sqlx::query_as(

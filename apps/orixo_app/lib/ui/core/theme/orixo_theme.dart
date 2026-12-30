@@ -269,6 +269,7 @@ class _OrixoLocaleTransitionState extends State<OrixoLocaleTransition>
 }
 
 /// Signature Calorie-Screen Smoked Diagonal Olive-Lime Caustic Light-Rays Background.
+/// Uses a smooth full-viewport vertical fade mask so caustic rays NEVER hard-cut halfway down.
 class CalorieRaysBackground extends StatelessWidget {
   const CalorieRaysBackground({super.key, required this.child});
 
@@ -276,30 +277,33 @@ class CalorieRaysBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: OrixoColors.bgObsidian,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [0.0, 0.36, 0.72, 1.0],
-          colors: [
-            Color(0xFF283D09),
-            Color(0xFF131D09),
-            Color(0xFF080A06),
-            Color(0xFF050605),
+    return SizedBox.expand(
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: OrixoColors.bgObsidian,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: [0.0, 0.34, 0.72, 1.0],
+            colors: [
+              Color(0xFF283D09),
+              Color(0xFF131D09),
+              Color(0xFF080A06),
+              Color(0xFF050605),
+            ],
+          ),
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _CalorieRaysPainter()),
+              ),
+            ),
+            child,
           ],
         ),
-      ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: CustomPaint(painter: _CalorieRaysPainter()),
-            ),
-          ),
-          child,
-        ],
       ),
     );
   }
@@ -308,47 +312,68 @@ class CalorieRaysBackground extends StatelessWidget {
 class _CalorieRaysPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
+    final fullRect = Offset.zero & size;
+
     final glowLeft = Paint()
       ..shader = const RadialGradient(
         center: Alignment(-0.55, -0.82),
-        radius: 0.95,
+        radius: 1.05,
         colors: [
-          Color(0x58A6E814),
-          Color(0x224A720C),
+          Color(0x52A6E814),
+          Color(0x204A720C),
           Color(0x00000000),
         ],
-      ).createShader(Offset.zero & size);
-    canvas.drawRect(Offset.zero & size, glowLeft);
+      ).createShader(fullRect);
+    canvas.drawRect(fullRect, glowLeft);
 
     final glowRight = Paint()
       ..shader = const RadialGradient(
         center: Alignment(0.68, -0.88),
-        radius: 0.85,
+        radius: 0.95,
         colors: [
-          Color(0x4CB8FF16),
-          Color(0x1C3B5D0A),
+          Color(0x44B8FF16),
+          Color(0x1A3B5D0A),
           Color(0x00000000),
         ],
-      ).createShader(Offset.zero & size);
-    canvas.drawRect(Offset.zero & size, glowRight);
+      ).createShader(fullRect);
+    canvas.drawRect(fullRect, glowRight);
 
-    // Soft diagonal caustic shafts mimicking the reference Calorie backdrop
+    // Full-canvas diagonal caustic shafts softly masked to 0% alpha toward bottom
+    // (eliminates any horizontal cut-off edge on every screen height/aspect ratio).
+    canvas.saveLayer(fullRect, Paint());
     final shaftPaint = Paint()
       ..shader = const LinearGradient(
         begin: Alignment(-0.9, -1.0),
-        end: Alignment(0.9, 0.45),
+        end: Alignment(0.9, 0.55),
         stops: [0.0, 0.18, 0.34, 0.50, 0.66, 0.82, 1.0],
         colors: [
           Color(0x00000000),
-          Color(0x269CE014),
+          Color(0x249CE014),
           Color(0x00000000),
-          Color(0x2284C612),
+          Color(0x2084C612),
           Color(0x00000000),
-          Color(0x24B0F516),
+          Color(0x22B0F516),
           Color(0x00000000),
         ],
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height * 0.62));
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height * 0.62), shaftPaint);
+      ).createShader(fullRect);
+    canvas.drawRect(fullRect, shaftPaint);
+
+    final verticalFadeMask = Paint()
+      ..blendMode = BlendMode.dstIn
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.25, 0.62, 0.88, 1.0],
+        colors: [
+          Color(0xFFFFFFFF),
+          Color(0xE0FFFFFF),
+          Color(0x45FFFFFF),
+          Color(0x00FFFFFF),
+          Color(0x00FFFFFF),
+        ],
+      ).createShader(fullRect);
+    canvas.drawRect(fullRect, verticalFadeMask);
+    canvas.restore();
   }
 
   @override
@@ -378,7 +403,10 @@ class OnboardingVoltBackground extends StatelessWidget {
           ],
         ),
       ),
-      child: child,
+      child: Material(
+        type: MaterialType.transparency,
+        child: child,
+      ),
     );
   }
 }
@@ -430,7 +458,10 @@ class TactileCarbonCard extends StatelessWidget {
           ),
         ],
       ),
-      child: child,
+      child: Material(
+        type: MaterialType.transparency,
+        child: child,
+      ),
     );
 
     if (onTap == null) return box;
@@ -514,6 +545,7 @@ class TactilePillButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     required this.child,
+    this.width,
     this.height = 48,
     this.padding = const EdgeInsets.symmetric(horizontal: 16),
     this.selected = false,
@@ -521,6 +553,7 @@ class TactilePillButton extends StatelessWidget {
 
   final VoidCallback? onPressed;
   final Widget child;
+  final double? width;
   final double height;
   final EdgeInsetsGeometry padding;
   final bool selected;
@@ -561,11 +594,80 @@ class TactilePillButton extends StatelessWidget {
           borderRadius: radius,
           splashColor: const Color(0x22C2FF0A),
           highlightColor: const Color(0x14C2FF0A),
-          child: Container(
+          child: SizedBox(
+            width: width,
             height: height,
-            padding: padding,
-            alignment: Alignment.center,
-            child: child,
+            child: Padding(
+              padding: padding,
+              child: Center(
+                widthFactor: width == null ? 1.0 : null,
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sculpted Circular Tactile Carbon Back Button (perfect 46x46 circle on RTL right).
+class OrixoCircleBackButton extends StatelessWidget {
+  const OrixoCircleBackButton({
+    super.key,
+    required this.onPressed,
+    this.size = 46,
+  });
+
+  final VoidCallback? onPressed;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [OrixoColors.pillTop, OrixoColors.pillBottom],
+          ),
+          border: Border.all(
+            color: OrixoColors.borderSubtle,
+            width: 1.1,
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0xB8000000),
+              offset: Offset(4, 5),
+              blurRadius: 12,
+            ),
+            BoxShadow(
+              color: Color(0x18C2FF0A),
+              offset: Offset(-2, -2),
+              blurRadius: 7,
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            onTap: onPressed,
+            customBorder: const CircleBorder(),
+            splashColor: const Color(0x24C2FF0A),
+            highlightColor: const Color(0x16C2FF0A),
+            child: const Center(
+              child: OrixoArrowIcon(
+                isForward: false,
+                color: OrixoColors.textPrimary,
+                size: 20,
+                strokeWidth: 2.8,
+              ),
+            ),
           ),
         ),
       ),

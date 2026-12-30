@@ -1,3 +1,9 @@
+use std::{
+    collections::{HashMap, VecDeque},
+    sync::Mutex,
+    time::{Duration as StdDuration, Instant},
+};
+
 use argon2::{
     Argon2,
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng},
@@ -19,7 +25,11 @@ use crate::{AppState, error::AppError};
 pub const ACCESS_TOKEN_TTL_SECS: i64 = 15 * 60;
 pub const REFRESH_TOKEN_TTL_DAYS: i64 = 30;
 pub const OTP_TTL_SECS: i64 = 180;
+pub const OTP_RESEND_COOLDOWN_SECS: i64 = 120;
+pub const OTP_MAX_PER_HOUR_PER_PHONE: usize = 5;
+pub const OTP_MAX_PER_15M_PER_IP: usize = 10;
 pub const OTP_MAX_ATTEMPTS: i16 = 5;
+pub const OTP_CODE_LEN: usize = 5;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct JwtClaims {
@@ -97,8 +107,154 @@ pub fn constant_time_eq_hex(a: &str, b: &str) -> bool {
 
 pub fn generate_otp_code() -> String {
     let mut rng = rand::rngs::OsRng;
-    let n: u32 = rng.gen_range(100_000..=999_999);
-    format!("{n:06}")
+    let n: u32 = rng.gen_range(10_000..=99_999);
+    format!("{n:05}")
+}
+
+/// Fail-closed, lock-safe OTP anti-spam rate limiter protecting the SMS gateway:
+/// 1) Strict 120-second cooldown per phone number
+/// 2) Max 5 OTP dispatches per phone per hour
+/// 3) Max 10 OTP dispatches per client IP per 15 minutes
+pub struct OtpRateLimiter {
+    inner: Mutex<RateLimitBuckets>,
+}
+
+#[derive(Default)]
+struct RateLimitBuckets {
+    phone_hits: HashMap<String, VecDeque<Instant>>,
+    ip_hits: HashMap<String, VecDeque<Instant>>,
+}
+
+impl Default for OtpRateLimiter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl OtpRateLimiter {
+    pub fn new() -> Self {
+        Self {
+            inner: Mutex::new(RateLimitBuckets::default()),
+        }
+    }
+
+    pub fn check_and_record(&self, phone_e164: &str, client_ip: &str) -> Result<(), AppError> {
+        self.check_and_record_at(phone_e164, client_ip, Instant::now())
+    }
+
+    pub fn check_and_record_at(
+        &self,
+        phone_e164: &str,
+        client_ip: &str,
+        now: Instant,
+    ) -> Result<(), AppError> {
+        let cooldown = StdDuration::from_secs(OTP_RESEND_COOLDOWN_SECS as u64);
+        let phone_window = StdDuration::from_secs(3600);
+        let ip_window = StdDuration::from_secs(15 * 60);
+
+        // Fail closed if mutex is poisoned
+        let mut guard = self.inner.lock().map_err(|_| {
+            AppError::RateLimited {
+                message: "سرویس ارسال کد موقتاً محدود شده است. لطفاً کمی بعد تلاش کنید.".to_string(),
+                retry_after_seconds: OTP_RESEND_COOLDOWN_SECS,
+            }
+        })?;
+
+        // Bound memory under distributed probing
+        if guard.ip_hits.len() > 10_000 {
+            guard.ip_hits.retain(|_, q| {
+                while q.front().is_some_and(|t| now.saturating_duration_since(*t) > ip_window) {
+                    q.pop_front();
+                }
+                !q.is_empty()
+            });
+        }
+        if guard.phone_hits.len() > 10_000 {
+            guard.phone_hits.retain(|_, q| {
+                while q.front().is_some_and(|t| now.saturating_duration_since(*t) > phone_window) {
+                    q.pop_front();
+                }
+                !q.is_empty()
+            });
+        }
+
+        // 1. Per-IP 15-minute ceiling (blocks phone-rotation SMS bombing)
+        let ip_queue = guard.ip_hits.entry(client_ip.to_string()).or_default();
+        while ip_queue
+            .front()
+            .is_some_and(|t| now.saturating_duration_since(*t) >= ip_window)
+        {
+            ip_queue.pop_front();
+        }
+        if ip_queue.len() >= OTP_MAX_PER_15M_PER_IP {
+            let wait = ip_queue
+                .front()
+                .map(|oldest| {
+                    ip_window
+                        .saturating_sub(now.saturating_duration_since(*oldest))
+                        .as_secs()
+                        .max(1) as i64
+                })
+                .unwrap_or(OTP_RESEND_COOLDOWN_SECS);
+            return Err(AppError::RateLimited {
+                message: format!(
+                    "تعداد درخواست‌های ارسال کد بیش از حد مجاز است. لطفاً {wait} ثانیه دیگر تلاش کنید."
+                ),
+                retry_after_seconds: wait,
+            });
+        }
+
+        // 2. Per-phone 120s cooldown & 1-hour ceiling
+        let phone_queue = guard.phone_hits.entry(phone_e164.to_string()).or_default();
+        while phone_queue
+            .front()
+            .is_some_and(|t| now.saturating_duration_since(*t) >= phone_window)
+        {
+            phone_queue.pop_front();
+        }
+        if let Some(last) = phone_queue.back() {
+            let elapsed = now.saturating_duration_since(*last);
+            if elapsed < cooldown {
+                let remaining = cooldown.saturating_sub(elapsed).as_secs().max(1) as i64;
+                return Err(AppError::RateLimited {
+                    message: format!(
+                        "برای دریافت مجدد کد تایید لطفاً {remaining} ثانیه صبر کنید."
+                    ),
+                    retry_after_seconds: remaining,
+                });
+            }
+        }
+        if phone_queue.len() >= OTP_MAX_PER_HOUR_PER_PHONE {
+            let wait = phone_queue
+                .front()
+                .map(|oldest| {
+                    phone_window
+                        .saturating_sub(now.saturating_duration_since(*oldest))
+                        .as_secs()
+                        .max(1) as i64
+                })
+                .unwrap_or(OTP_RESEND_COOLDOWN_SECS);
+            return Err(AppError::RateLimited {
+                message: "سقف ارسال کد برای این شماره در ساعت گذشته پر شده است. لطفاً بعداً تلاش کنید."
+                    .to_string(),
+                retry_after_seconds: wait,
+            });
+        }
+
+        // Record accepted request in both buckets
+        guard
+            .phone_hits
+            .entry(phone_e164.to_string())
+            .or_default()
+            .push_back(now);
+        guard
+            .ip_hits
+            .entry(client_ip.to_string())
+            .or_default()
+            .push_back(now);
+
+        Ok(())
+    }
 }
 
 pub fn generate_refresh_token() -> String {
@@ -194,6 +350,57 @@ mod tests {
         let hash = hash_password("OrixoStrong#2026").unwrap();
         assert!(verify_password("OrixoStrong#2026", &hash));
         assert!(!verify_password("WrongPassword", &hash));
+    }
+
+    #[test]
+    fn test_generate_otp_is_5_digits() {
+        for _ in 0..50 {
+            let code = generate_otp_code();
+            assert_eq!(code.len(), OTP_CODE_LEN);
+            assert!(code.chars().all(|c| c.is_ascii_digit()));
+        }
+    }
+
+    #[test]
+    fn test_otp_rate_limiter_enforces_2_min_cooldown_and_ip_cap() {
+        let limiter = OtpRateLimiter::new();
+        let t0 = Instant::now();
+
+        // First request succeeds
+        assert!(limiter.check_and_record_at("+989121112233", "1.2.3.4", t0).is_ok());
+
+        // Immediate retry within 120s must fail with RateLimited
+        let err = limiter
+            .check_and_record_at("+989121112233", "1.2.3.4", t0 + StdDuration::from_secs(30))
+            .unwrap_err();
+        match err {
+            AppError::RateLimited {
+                retry_after_seconds,
+                ..
+            } => assert!((89..=90).contains(&retry_after_seconds)),
+            other => panic!("expected RateLimited, got {other:?}"),
+        }
+
+        // After 120 seconds, retry succeeds
+        assert!(
+            limiter
+                .check_and_record_at("+989121112233", "1.2.3.4", t0 + StdDuration::from_secs(121))
+                .is_ok()
+        );
+
+        // Phone rotation from same IP hits 15-min IP cap (10 total)
+        for i in 0..8 {
+            let phone = format!("+9891200000{i:02}");
+            assert!(
+                limiter
+                    .check_and_record_at(&phone, "1.2.3.4", t0 + StdDuration::from_secs(130 + i))
+                    .is_ok()
+            );
+        }
+        assert!(matches!(
+            limiter.check_and_record_at("+989129999999", "1.2.3.4", t0 + StdDuration::from_secs(150)),
+            Err(AppError::RateLimited { .. })
+        ));
     }
 
     #[test]

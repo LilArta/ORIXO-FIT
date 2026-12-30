@@ -43,6 +43,7 @@ fn default_fa() -> String {
 pub struct OtpRequestResponse {
     pub phone_e164: String,
     pub expires_in_seconds: i64,
+    pub retry_after_seconds: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dev_otp_preview: Option<String>,
 }

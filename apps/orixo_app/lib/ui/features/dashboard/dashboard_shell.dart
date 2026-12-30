@@ -2,8 +2,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../core/layout/orixo_safe_insets.dart';
 import '../../core/state/app_controller.dart';
 import '../../core/theme/orixo_theme.dart';
+import '../../core/widgets/orixo_motion.dart';
+import 'widgets/orixo_floating_navbar.dart';
 
 class DashboardShell extends StatefulWidget {
   const DashboardShell({super.key, required this.controller});
@@ -17,6 +20,83 @@ class DashboardShell extends StatefulWidget {
 class _DashboardShellState extends State<DashboardShell> {
   int _tabIndex = 0;
   String? _swappedPushExercise;
+
+  void _openQuickActionSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: OrixoColors.carbonTop,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: OrixoColors.borderSubtle,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+            const Text(
+              'اقدام سریع',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: OrixoColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'تمرین باشگاهی، مأموریت خانگی یا جایگزینی حرکت را فوری شروع کنید:',
+              style: TextStyle(fontSize: 12.5, color: OrixoColors.textMuted),
+            ),
+            const SizedBox(height: 16),
+            _QuickActionTile(
+              icon: Icons.fitness_center_rounded,
+              title: 'شروع تمرین باشگاهی',
+              subtitle: 'کاتالوگ ۶۸۴ حرکت 3D و برنامه‌ساز (فاز ۱)',
+              onTap: () {
+                Navigator.of(ctx).pop();
+                setState(() => _tabIndex = 1);
+              },
+            ),
+            const SizedBox(height: 10),
+            _QuickActionTile(
+              icon: Icons.bolt_rounded,
+              title: 'مأموریت روزانه سولو لولینگ',
+              subtitle: 'شمارش هوشمند تکرار با دوربین گوشی (فاز ۲)',
+              onTap: () {
+                Navigator.of(ctx).pop();
+                setState(() => _tabIndex = 2);
+              },
+            ),
+            const SizedBox(height: 10),
+            _QuickActionTile(
+              icon: Icons.swap_horiz_rounded,
+              title: 'جایگزینی سریع حرکت (Smart Swap)',
+              subtitle: 'جایگزینی تک‌لمسی ایمن برای مفاصل حساس',
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _openSwapSheet(context);
+              },
+            ),
+          ],
+        ),
+        ),
+      ),
+    );
+  }
 
   void _openSwapSheet(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -54,13 +134,16 @@ class _DashboardShellState extends State<DashboardShell> {
 
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: OrixoColors.carbonTop,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-        child: Column(
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -114,6 +197,7 @@ class _DashboardShellState extends State<DashboardShell> {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -121,6 +205,34 @@ class _DashboardShellState extends State<DashboardShell> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final safe = OrixoSafeMetrics.of(context);
+
+    final navItems = [
+      OrixoNavTabItem(
+        icon: Icons.home_outlined,
+        activeIcon: Icons.home_rounded,
+        label: l10n.navHome,
+        keyName: 'nav_tab_home',
+      ),
+      OrixoNavTabItem(
+        icon: Icons.fitness_center_outlined,
+        activeIcon: Icons.fitness_center_rounded,
+        label: l10n.navGym,
+        keyName: 'nav_tab_gym',
+      ),
+      OrixoNavTabItem(
+        icon: Icons.bolt_outlined,
+        activeIcon: Icons.bolt_rounded,
+        label: l10n.navQuests,
+        keyName: 'nav_tab_quests',
+      ),
+      OrixoNavTabItem(
+        icon: Icons.person_outline_rounded,
+        activeIcon: Icons.person_rounded,
+        label: l10n.navProfile,
+        keyName: 'nav_tab_profile',
+      ),
+    ];
 
     return ListenableBuilder(
       listenable: widget.controller,
@@ -130,16 +242,20 @@ class _DashboardShellState extends State<DashboardShell> {
             ? 'شنای سوئدی استاندارد (Push-Up)'
             : 'شنا شیب‌دار / زانو (سطح ایمن)';
         final activePushName = _swappedPushExercise ?? defaultPush;
-        final activeCardioName = (user?.canDoJumping ?? true)
-            ? 'برپی (Burpees)'
-            : 'اسکوات تا صندلی (بدون پرش)';
+        const activeCardioName = 'اسکوات تا صندلی (Box Squat)';
 
         Widget body;
         if (_tabIndex == 0) {
           body = ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+            key: const ValueKey('dash_tab_0'),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              safe.top + 10,
+              20,
+              safe.bottom + 116,
+            ),
             children: [
-              // Top Header
+              // Top Header (cleanly below Dynamic Island blur)
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -156,6 +272,7 @@ class _DashboardShellState extends State<DashboardShell> {
                         child: const Center(
                           child: Text(
                             'OX',
+                            textDirection: TextDirection.ltr,
                             style: TextStyle(
                               fontWeight: FontWeight.w900,
                               color: OrixoColors.voltLime,
@@ -202,7 +319,7 @@ class _DashboardShellState extends State<DashboardShell> {
               ),
               const SizedBox(height: 20),
 
-              // Volt-Lime Hero Banner (Exact Reference Slot)
+              // Volt-Lime Hero Banner
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
@@ -274,67 +391,80 @@ class _DashboardShellState extends State<DashboardShell> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          l10n.dailyQuestTitle,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w900,
-                            color: OrixoColors.voltLime,
+                        Expanded(
+                          child: Text(
+                            l10n.dailyQuestTitle,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                              color: OrixoColors.voltLime,
+                            ),
                           ),
                         ),
-                        TactilePillButton(
-                          height: 34,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          onPressed: () => _openSwapSheet(context),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const OrixoIcon(
-                                Icons.swap_horiz_rounded,
-                                size: 16,
-                                color: OrixoColors.voltLime,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                l10n.swapExerciseBtn,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: OrixoColors.textPrimary,
+                        const SizedBox(width: 10),
+                        OrixoBounceTap(
+                          child: TactilePillButton(
+                            height: 34,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            onPressed: () => _openSwapSheet(context),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const OrixoIcon(
+                                  Icons.swap_horiz_rounded,
+                                  size: 16,
+                                  color: OrixoColors.voltLime,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 4),
+                                Text(
+                                  l10n.swapExerciseBtn,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: OrixoColors.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 14),
-                    _QuestProgressRow(title: activePushName, progress: 0.75, label: '15 / 20'),
+                    _QuestProgressRow(
+                        title: activePushName, progress: 0.75, label: '15 / 20'),
                     const SizedBox(height: 12),
-                    _QuestProgressRow(title: activeCardioName, progress: 0.60, label: '9 / 15'),
+                    const _QuestProgressRow(
+                        title: activeCardioName, progress: 0.60, label: '9 / 15'),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
 
-              // Weekly Volume Bars Card (Calorie/Stats Aesthetic)
+              // Weekly Volume Bars Card
               TactileCarbonCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    const Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'آمادگی هفته (پیش‌نمایش فاز ۱)',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            color: OrixoColors.textSecondary,
+                        Expanded(
+                          child: Text(
+                            'آمادگی هفته (پیش‌نمایش فاز ۱)',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: OrixoColors.textSecondary,
+                            ),
                           ),
                         ),
-                        const Text(
+                        SizedBox(width: 10),
+                        Text(
                           '684 3D',
+                          textDirection: TextDirection.ltr,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
@@ -374,26 +504,34 @@ class _DashboardShellState extends State<DashboardShell> {
           );
         } else if (_tabIndex == 1) {
           body = _PhasePlaceholder(
+            key: const ValueKey('dash_tab_1'),
             icon: Icons.fitness_center_rounded,
             title: l10n.navGym,
             subtitle: l10n.phase1ComingSoon,
           );
         } else if (_tabIndex == 2) {
           body = _PhasePlaceholder(
+            key: const ValueKey('dash_tab_2'),
             icon: Icons.camera_enhance_rounded,
             title: l10n.navQuests,
             subtitle: l10n.phase2ComingSoon,
           );
         } else {
           body = ListView(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+            key: const ValueKey('dash_tab_3'),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              safe.top + 14,
+              20,
+              safe.bottom + 116,
+            ),
             children: [
               TactileCarbonCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      user?.effectiveName ?? 'Hunter',
+                      user?.effectiveName ?? 'شکارچی',
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
@@ -402,6 +540,7 @@ class _DashboardShellState extends State<DashboardShell> {
                     const SizedBox(height: 6),
                     Text(
                       user?.phoneE164 ?? user?.email ?? '',
+                      textDirection: TextDirection.ltr,
                       style: const TextStyle(color: OrixoColors.textMuted),
                     ),
                     const SizedBox(height: 12),
@@ -416,38 +555,43 @@ class _DashboardShellState extends State<DashboardShell> {
                                 : l10n.femaleLabel,
                           ),
                         if (user?.weightKg != null)
-                          _StatChip(label: '${user!.weightKg!.toStringAsFixed(0)} kg'),
+                          _StatChip(
+                              label: '${user!.weightKg!.toStringAsFixed(0)} kg'),
                         if (user?.bmi != null)
-                          _StatChip(label: l10n.bmiReadout(user!.bmi!.toStringAsFixed(1))),
+                          _StatChip(
+                              label:
+                                  l10n.bmiReadout(user!.bmi!.toStringAsFixed(1))),
                       ],
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 18),
-              TactilePillButton(
-                height: 50,
-                onPressed: () async {
-                  await widget.controller.logout();
-                  if (context.mounted) context.go('/auth');
-                },
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const OrixoIcon(
-                      Icons.logout_rounded,
-                      size: 18,
-                      color: Color(0xFFFF6B6B),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      l10n.logoutBtn,
-                      style: const TextStyle(
+              OrixoBounceTap(
+                child: TactilePillButton(
+                  height: 50,
+                  onPressed: () async {
+                    await widget.controller.logout();
+                    if (context.mounted) context.go('/auth');
+                  },
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const OrixoIcon(
+                        Icons.logout_rounded,
+                        size: 18,
                         color: Color(0xFFFF6B6B),
-                        fontWeight: FontWeight.w800,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Text(
+                        l10n.logoutBtn,
+                        style: const TextStyle(
+                          color: Color(0xFFFF6B6B),
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -455,62 +599,120 @@ class _DashboardShellState extends State<DashboardShell> {
         }
 
         return Scaffold(
+          extendBody: true,
           body: CalorieRaysBackground(
-            child: SafeArea(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: body,
-                ),
-              ),
-            ),
-          ),
-          bottomNavigationBar: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-              child: Center(
-                heightFactor: 1,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 460),
-                  child: TactileCarbonCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    borderRadius: 999,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _NavIconBtn(
-                          icon: Icons.home_rounded,
-                          label: l10n.navHome,
-                          selected: _tabIndex == 0,
-                          onTap: () => setState(() => _tabIndex = 0),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 260),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeIn,
+                      transitionBuilder: (child, anim) => FadeTransition(
+                        opacity: anim,
+                        child: ScaleTransition(
+                          scale: Tween<double>(begin: 0.985, end: 1.0)
+                              .animate(anim),
+                          child: child,
                         ),
-                        _NavIconBtn(
-                          icon: Icons.fitness_center_rounded,
-                          label: l10n.navGym,
-                          selected: _tabIndex == 1,
-                          onTap: () => setState(() => _tabIndex = 1),
-                        ),
-                        _NavIconBtn(
-                          icon: Icons.bolt_rounded,
-                          label: l10n.navQuests,
-                          selected: _tabIndex == 2,
-                          onTap: () => setState(() => _tabIndex = 2),
-                        ),
-                        _NavIconBtn(
-                          icon: Icons.person_rounded,
-                          label: l10n.navProfile,
-                          selected: _tabIndex == 3,
-                          onTap: () => setState(() => _tabIndex = 3),
-                        ),
-                      ],
+                      ),
+                      child: body,
                     ),
                   ),
                 ),
-              ),
+
+                // Floating Curved-Notch Bottom Navbar (Video 2 choreography)
+                Positioned(
+                  left: 18,
+                  right: 18,
+                  bottom: safe.bottom + 6,
+                  child: Center(
+                    child: OrixoFloatingNavbar(
+                      items: navItems,
+                      selectedIndex: _tabIndex,
+                      onSelect: (i) => setState(() => _tabIndex = i),
+                      onCenterFabTap: () => _openQuickActionSheet(context),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _QuickActionTile extends StatelessWidget {
+  const _QuickActionTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return OrixoBounceTap(
+      child: TactileCarbonCard(
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        borderRadius: 18,
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: const Color(0x22C2FF0A),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Center(
+                child: OrixoIcon(icon, color: OrixoColors.voltLime, size: 22),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: OrixoColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: OrixoColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const OrixoArrowIcon(
+              isForward: true,
+              color: OrixoColors.textMuted,
+              size: 16,
+              strokeWidth: 2.5,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -543,6 +745,7 @@ class _QuestProgressRow extends StatelessWidget {
             ),
             Text(
               label,
+              textDirection: TextDirection.ltr,
               style: const TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w800,
@@ -566,58 +769,9 @@ class _QuestProgressRow extends StatelessWidget {
   }
 }
 
-class _NavIconBtn extends StatelessWidget {
-  const _NavIconBtn({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
-          color: selected ? OrixoColors.voltLime : Colors.transparent,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            OrixoIcon(
-              icon,
-              size: 20,
-              color: selected ? OrixoColors.textOnVolt : OrixoColors.textMuted,
-            ),
-            if (selected) ...[
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  color: OrixoColors.textOnVolt,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _PhasePlaceholder extends StatelessWidget {
   const _PhasePlaceholder({
+    super.key,
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -631,7 +785,7 @@ class _PhasePlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 108),
         child: TactileCarbonCard(
           padding: const EdgeInsets.all(28),
           child: Column(

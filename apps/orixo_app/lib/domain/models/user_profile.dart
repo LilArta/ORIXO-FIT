@@ -145,11 +145,13 @@ class OtpDispatchResult {
   const OtpDispatchResult({
     required this.phoneE164,
     required this.expiresInSeconds,
+    this.retryAfterSeconds = 120,
     this.devOtpPreview,
   });
 
   final String phoneE164;
   final int expiresInSeconds;
+  final int retryAfterSeconds;
   final String? devOtpPreview;
 }
 

@@ -21,7 +21,7 @@ use tower_http::{
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::{
-    auth::{MockSmsProvider, SmsProvider},
+    auth::{MockSmsProvider, OtpRateLimiter, SmsProvider},
     config::AppConfig,
     models::CatalogExercise,
 };
@@ -32,6 +32,7 @@ pub struct AppState {
     pub config: AppConfig,
     pub catalog: Arc<Vec<CatalogExercise>>,
     pub sms_provider: Arc<dyn SmsProvider>,
+    pub otp_limiter: Arc<OtpRateLimiter>,
 }
 
 const EMBEDDED_CATALOG_JSON: &str = include_str!("../data/catalog.json");
@@ -68,6 +69,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         config: config.clone(),
         catalog: Arc::new(catalog),
         sms_provider: Arc::new(MockSmsProvider),
+        otp_limiter: Arc::new(OtpRateLimiter::new()),
     };
 
     let allowed_origins: Vec<HeaderValue> = config
@@ -116,9 +118,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!(%addr, "ORIXO-FIT Rust Axum server listening");
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
 
     Ok(())
 }

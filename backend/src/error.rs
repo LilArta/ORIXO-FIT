@@ -27,6 +27,12 @@ pub enum AppError {
     #[error("too many requests: {0}")]
     TooManyRequests(String),
 
+    #[error("rate limited: {message}")]
+    RateLimited {
+        message: String,
+        retry_after_seconds: i64,
+    },
+
     #[error("internal server error")]
     Internal(#[source] anyhow_like::BoxError),
 }
@@ -49,29 +55,56 @@ impl From<sqlx::Error> for AppError {
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        let (status, code, message) = match self {
-            Self::Validation(msg) => (StatusCode::BAD_REQUEST, "VALIDATION_ERROR", msg),
-            Self::Unauthorized(msg) => (StatusCode::UNAUTHORIZED, "UNAUTHORIZED", msg),
-            Self::Forbidden(msg) => (StatusCode::FORBIDDEN, "FORBIDDEN", msg),
-            Self::NotFound(msg) => (StatusCode::NOT_FOUND, "NOT_FOUND", msg),
-            Self::Conflict(msg) => (StatusCode::CONFLICT, "CONFLICT", msg),
-            Self::TooManyRequests(msg) => (StatusCode::TOO_MANY_REQUESTS, "RATE_LIMITED", msg),
-            Self::Internal(_) => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "INTERNAL_ERROR",
-                "An unexpected error occurred".to_string(),
-            ),
-        };
-
-        (
-            status,
-            Json(json!({
-                "error": {
-                    "code": code,
-                    "message": message
+        match self {
+            Self::RateLimited {
+                message,
+                retry_after_seconds,
+            } => {
+                let mut resp = (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    Json(json!({
+                        "error": {
+                            "code": "RATE_LIMITED",
+                            "message": message,
+                            "retry_after_seconds": retry_after_seconds
+                        }
+                    })),
+                )
+                    .into_response();
+                if let Ok(val) = axum::http::HeaderValue::from_str(&retry_after_seconds.to_string()) {
+                    resp.headers_mut().insert(axum::http::header::RETRY_AFTER, val);
                 }
-            })),
-        )
-            .into_response()
+                resp
+            }
+            other => {
+                let (status, code, message) = match other {
+                    Self::Validation(msg) => (StatusCode::BAD_REQUEST, "VALIDATION_ERROR", msg),
+                    Self::Unauthorized(msg) => (StatusCode::UNAUTHORIZED, "UNAUTHORIZED", msg),
+                    Self::Forbidden(msg) => (StatusCode::FORBIDDEN, "FORBIDDEN", msg),
+                    Self::NotFound(msg) => (StatusCode::NOT_FOUND, "NOT_FOUND", msg),
+                    Self::Conflict(msg) => (StatusCode::CONFLICT, "CONFLICT", msg),
+                    Self::TooManyRequests(msg) => {
+                        (StatusCode::TOO_MANY_REQUESTS, "RATE_LIMITED", msg)
+                    }
+                    Self::Internal(_) => (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "INTERNAL_ERROR",
+                        "An unexpected error occurred".to_string(),
+                    ),
+                    Self::RateLimited { .. } => unreachable!(),
+                };
+
+                (
+                    status,
+                    Json(json!({
+                        "error": {
+                            "code": code,
+                            "message": message
+                        }
+                    })),
+                )
+                    .into_response()
+            }
+        }
     }
 }

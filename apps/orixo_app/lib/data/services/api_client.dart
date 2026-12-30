@@ -6,8 +6,9 @@ import 'package:http/http.dart' as http;
 import '../../domain/models/user_profile.dart';
 
 class OrixoApiException implements Exception {
-  OrixoApiException(this.message);
+  OrixoApiException(this.message, {this.retryAfterSeconds});
   final String message;
+  final int? retryAfterSeconds;
 
   @override
   String toString() => message;
@@ -27,6 +28,9 @@ class OrixoApiClient {
   final String baseUrl;
   final http.Client _http;
   String? _lastLocalOtp;
+  final Map<String, DateTime> _localCooldownUntil = {};
+
+  static const int otpCooldownSeconds = 120;
 
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
 
@@ -45,26 +49,46 @@ class OrixoApiClient {
 
       if (resp.statusCode >= 200 && resp.statusCode < 300) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        final retryAfter =
+            (data['retry_after_seconds'] as num?)?.toInt() ?? otpCooldownSeconds;
+        _localCooldownUntil[phone] =
+            DateTime.now().add(Duration(seconds: retryAfter));
         return OtpDispatchResult(
           phoneE164: data['phone_e164']?.toString() ?? phone,
           expiresInSeconds: (data['expires_in_seconds'] as num?)?.toInt() ?? 180,
+          retryAfterSeconds: retryAfter,
           devOtpPreview: data['dev_otp_preview']?.toString(),
         );
       }
-      final backendErr = _tryExtractBackendError(resp.body);
+      final backendErr = _tryExtractBackendErrorDetails(resp.body);
       if (backendErr != null) {
-        throw OrixoApiException(backendErr);
+        throw OrixoApiException(
+          backendErr.message,
+          retryAfterSeconds: backendErr.retryAfterSeconds,
+        );
       }
       throw const FormatException('Static host or offline backend');
     } on OrixoApiException {
       rethrow;
     } catch (_) {
-      // Offline/preview fallback so FA Mock-OTP works on static PWA hosts (GitHub Pages)
-      final code = (100000 + Random.secure().nextInt(900000)).toString();
+      // Offline/preview fallback enforces the same 2-minute anti-spam cooldown & 5-digit OTP
+      final now = DateTime.now();
+      final until = _localCooldownUntil[phone];
+      if (until != null && until.isAfter(now)) {
+        final remaining = until.difference(now).inSeconds.clamp(1, otpCooldownSeconds);
+        throw OrixoApiException(
+          'برای دریافت مجدد کد تایید لطفاً $remaining ثانیه صبر کنید.',
+          retryAfterSeconds: remaining,
+        );
+      }
+      final code = (10000 + Random.secure().nextInt(90000)).toString();
       _lastLocalOtp = code;
+      _localCooldownUntil[phone] =
+          now.add(const Duration(seconds: otpCooldownSeconds));
       return OtpDispatchResult(
         phoneE164: phone,
         expiresInSeconds: 180,
+        retryAfterSeconds: otpCooldownSeconds,
         devOtpPreview: code,
       );
     }
@@ -267,19 +291,28 @@ class OrixoApiClient {
     }
   }
 
-  String? _tryExtractBackendError(String body) {
+  ({String message, int? retryAfterSeconds})? _tryExtractBackendErrorDetails(
+    String body,
+  ) {
     try {
       final decoded = jsonDecode(body);
       if (decoded is Map<String, dynamic>) {
         final err = decoded['error'];
         if (err is Map<String, dynamic> && err['message'] != null) {
-          return err['message'].toString();
+          return (
+            message: err['message'].toString(),
+            retryAfterSeconds: (err['retry_after_seconds'] as num?)?.toInt(),
+          );
         }
       }
       return null;
     } catch (_) {
       return null;
     }
+  }
+
+  String? _tryExtractBackendError(String body) {
+    return _tryExtractBackendErrorDetails(body)?.message;
   }
 
   String _extractError(String body) {

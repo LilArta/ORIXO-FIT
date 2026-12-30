@@ -2,9 +2,18 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../core/layout/orixo_safe_insets.dart';
 import '../../core/state/app_controller.dart';
 import '../../core/theme/orixo_theme.dart';
+import '../../core/widgets/orixo_motion.dart';
 
+/// Profile Setup Screen:
+/// - Smooth distraction-free focus mode when typing Display Name (same fluid UX as Phone Login,
+///   with top-right notched border label & instant exit on iOS keyboard ✓ Done).
+/// - Male / Female 3D rig choice (triggers silent background asset pre-cache without any loading page).
+/// - Height, Weight & live BMI + Fitness Level + Push-up capability & Joint sensitivities
+///   (light jumping question removed per user request).
+/// - Navigates directly to `/dashboard` (System Awakening screen removed; caching runs silently in background).
 class ProfileSetupScreen extends StatefulWidget {
   const ProfileSetupScreen({super.key, required this.controller});
 
@@ -14,13 +23,17 @@ class ProfileSetupScreen extends StatefulWidget {
   State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
 }
 
-class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
+class _ProfileSetupScreenState extends State<ProfileSetupScreen>
+    with WidgetsBindingObserver, OrixoKeyboardDismissMixin {
   final _nameCtrl = TextEditingController();
+  final _nameFocus = FocusNode();
+  final _nameFieldKey = GlobalKey();
+
+  bool _isNameFocused = false;
   late String _gender;
   double _heightCm = 178;
   double _weightKg = 82;
   String _fitnessLevel = 'beginner';
-  bool _canDoJumping = true;
   bool _canDoStandardPushups = false;
   final Set<String> _joints = {};
   bool _saving = false;
@@ -33,10 +46,30 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     if (existingName != null && existingName.isNotEmpty) {
       _nameCtrl.text = existingName;
     }
+    _nameFocus.addListener(_handleNameFocusChange);
+  }
+
+  void _handleNameFocusChange() {
+    if (!mounted) return;
+    final focused = _nameFocus.hasFocus;
+    if (_isNameFocused != focused) {
+      setState(() => _isNameFocused = focused);
+    }
+  }
+
+  @override
+  void onExternalKeyboardDismissed() {
+    if (!mounted) return;
+    if (_nameFocus.hasFocus) _nameFocus.unfocus();
+    if (_isNameFocused) {
+      setState(() => _isNameFocused = false);
+    }
   }
 
   @override
   void dispose() {
+    _nameFocus.removeListener(_handleNameFocusChange);
+    _nameFocus.dispose();
     _nameCtrl.dispose();
     super.dispose();
   }
@@ -47,23 +80,26 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   }
 
   Future<void> _submit() async {
+    _nameFocus.unfocus();
     setState(() => _saving = true);
     try {
+      // Triggers silent background 3D asset pre-cache for selected gender
       await widget.controller.setGender(_gender);
       await widget.controller.completeOnboarding(
         displayName: _nameCtrl.text.trim().isEmpty
-            ? (widget.controller.isPersian ? 'شکارچی' : 'Hunter')
+            ? 'شکارچی'
             : _nameCtrl.text.trim(),
         gender: _gender,
         heightCm: _heightCm.round(),
         weightKg: double.parse(_weightKg.toStringAsFixed(1)),
         fitnessLevel: _fitnessLevel,
-        canDoJumping: _canDoJumping,
+        canDoJumping: true,
         canDoStandardPushups: _canDoStandardPushups,
         jointSensitivities: _joints.toList(),
       );
       if (mounted) {
-        context.go('/awakening');
+        // Enter dashboard directly — gender 3D assets pre-cache silently in background
+        context.go('/dashboard');
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -73,6 +109,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final safe = OrixoSafeMetrics.of(context);
+    final focusOnlyMode = _isNameFocused;
 
     final jointOptions = [
       ('wrist', l10n.jointWrist),
@@ -83,318 +121,416 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       ('lower_back', l10n.jointBack),
     ];
 
-    return Scaffold(
-      body: CalorieRaysBackground(
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      l10n.profileSetupTitle,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                        color: OrixoColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      l10n.profileSetupSubtitle,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: OrixoColors.textMuted,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-
-                    // Display Name & Gender (3D Rig Selection)
-                    TactileCarbonCard(
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        resizeToAvoidBottomInset: true,
+        body: CalorieRaysBackground(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  safe.top + 14,
+                  20,
+                  safe.bottom + 24,
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (constraints.maxHeight -
+                            safe.top -
+                            safe.bottom -
+                            38)
+                        .clamp(0.0, double.infinity),
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          TextField(
-                            controller: _nameCtrl,
-                            decoration: InputDecoration(
-                              labelText: l10n.displayNameLabel,
-                              prefixIcon: const OrixoIcon(
-                                Icons.badge_outlined,
-                                color: OrixoColors.voltLime,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TactilePillButton(
-                                  selected: _gender == 'male',
-                                  onPressed: () => setState(() => _gender = 'male'),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      OrixoIcon(
-                                        Icons.male_rounded,
-                                        color: _gender == 'male'
-                                            ? OrixoColors.voltLime
-                                            : OrixoColors.textMuted,
-                                        size: 19,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        l10n.maleLabel,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          color: _gender == 'male'
-                                              ? OrixoColors.voltLime
-                                              : OrixoColors.textPrimary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: TactilePillButton(
-                                  selected: _gender == 'female',
-                                  onPressed: () => setState(() => _gender = 'female'),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      OrixoIcon(
-                                        Icons.female_rounded,
-                                        color: _gender == 'female'
-                                            ? OrixoColors.voltLime
-                                            : OrixoColors.textMuted,
-                                        size: 19,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        l10n.femaleLabel,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          color: _gender == 'female'
-                                              ? OrixoColors.voltLime
-                                              : OrixoColors.textPrimary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Height, Weight & Live BMI
-                    TactileCarbonCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                '${l10n.heightLabel}: ${_heightCm.round()}',
-                                style: const TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0x26C2FF0A),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(color: OrixoColors.borderLimeSoft),
-                                ),
-                                child: Text(
-                                  l10n.bmiReadout(_bmi.toStringAsFixed(1)),
+                          // Page Heading (collapses smoothly during focused name typing)
+                          OrixoFocusCollapse(
+                            visible: !focusOnlyMode,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  l10n.profileSetupTitle,
                                   style: const TextStyle(
-                                    color: OrixoColors.voltLime,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 12,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w900,
+                                    color: OrixoColors.textPrimary,
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          Slider(
-                            value: _heightCm,
-                            min: 135,
-                            max: 220,
-                            activeColor: OrixoColors.voltLime,
-                            onChanged: (v) => setState(() => _heightCm = v),
-                          ),
-                          Text(
-                            '${l10n.weightLabel}: ${_weightKg.toStringAsFixed(0)}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          Slider(
-                            value: _weightKg,
-                            min: 40,
-                            max: 180,
-                            activeColor: OrixoColors.voltLime,
-                            onChanged: (v) => setState(() => _weightKg = v),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            l10n.fitnessLevelLabel,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: OrixoColors.textMuted,
+                                const SizedBox(height: 6),
+                                Text(
+                                  l10n.profileSetupSubtitle,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: OrixoColors.textMuted,
+                                    height: 1.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              ('beginner', l10n.levelBeginner),
-                              ('intermediate', l10n.levelIntermediate),
-                              ('advanced', l10n.levelAdvanced),
-                            ].map((item) {
-                              final selected = _fitnessLevel == item.$1;
-                              return Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                                  child: TactilePillButton(
-                                    height: 40,
-                                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                                    selected: selected,
-                                    onPressed: () =>
-                                        setState(() => _fitnessLevel = item.$1),
-                                    child: Text(
-                                      item.$2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: selected
-                                            ? OrixoColors.voltLime
-                                            : OrixoColors.textPrimary,
-                                      ),
+
+                          // Display Name (focused distraction-free box) & Gender Selection
+                          TactileCarbonCard(
+                            highlightBorder: focusOnlyMode,
+                            padding: EdgeInsets.all(focusOnlyMode ? 18 : 16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                KeyedSubtree(
+                                  key: _nameFieldKey,
+                                  child: TextField(
+                                    key: const Key('profile_name_field'),
+                                    controller: _nameCtrl,
+                                    focusNode: _nameFocus,
+                                    textInputAction: TextInputAction.done,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                      color: OrixoColors.textPrimary,
+                                    ),
+                                    onEditingComplete: () =>
+                                        _nameFocus.unfocus(),
+                                    onSubmitted: (_) => _nameFocus.unfocus(),
+                                    decoration:
+                                        buildOrixoNotchedInputDecoration(
+                                      labelText: l10n.displayNameLabel,
+                                      hintText: 'نام یا لقب ورزشی شما',
+                                      rightIcon: Icons.badge_outlined,
+                                      focused: _isNameFocused,
                                     ),
                                   ),
                                 ),
-                              );
-                            }).toList(),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Capabilities (No forced weight bans!) + Joint Sensitivities
-                    TactileCarbonCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            l10n.capabilitiesHeading,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: OrixoColors.voltLime,
-                              fontSize: 13.5,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          SwitchListTile.adaptive(
-                            contentPadding: EdgeInsets.zero,
-                            activeThumbColor: OrixoColors.voltLime,
-                            title: Text(
-                              l10n.canJumpQuestion,
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                            value: _canDoJumping,
-                            onChanged: (v) => setState(() => _canDoJumping = v),
-                          ),
-                          SwitchListTile.adaptive(
-                            contentPadding: EdgeInsets.zero,
-                            activeThumbColor: OrixoColors.voltLime,
-                            title: Text(
-                              l10n.canPushupQuestion,
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                            value: _canDoStandardPushups,
-                            onChanged: (v) =>
-                                setState(() => _canDoStandardPushups = v),
-                          ),
-                          const Divider(color: OrixoColors.borderSubtle),
-                          const SizedBox(height: 6),
-                          Text(
-                            l10n.jointSensitivitiesLabel,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: OrixoColors.textMuted,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: jointOptions.map((item) {
-                              final selected = _joints.contains(item.$1);
-                              return FilterChip(
-                                selected: selected,
-                                selectedColor: const Color(0x33C2FF0A),
-                                checkmarkColor: OrixoColors.voltLime,
-                                backgroundColor: OrixoColors.carbonBottom,
-                                side: BorderSide(
-                                  color: selected
-                                      ? OrixoColors.voltLime
-                                      : OrixoColors.borderSubtle,
-                                ),
-                                label: Text(
-                                  item.$2,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: selected
-                                        ? OrixoColors.voltLime
-                                        : OrixoColors.textPrimary,
+                                OrixoFocusCollapse(
+                                  visible: !focusOnlyMode,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 14),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: OrixoBounceTap(
+                                            child: TactilePillButton(
+                                              key: const Key('gender_male_btn'),
+                                              selected: _gender == 'male',
+                                              onPressed: () => setState(
+                                                  () => _gender = 'male'),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  OrixoIcon(
+                                                    Icons.male_rounded,
+                                                    color: _gender == 'male'
+                                                        ? OrixoColors.voltLime
+                                                        : OrixoColors.textMuted,
+                                                    size: 19,
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Text(
+                                                    l10n.maleLabel,
+                                                    style: TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color: _gender == 'male'
+                                                          ? OrixoColors.voltLime
+                                                          : OrixoColors
+                                                              .textPrimary,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: OrixoBounceTap(
+                                            child: TactilePillButton(
+                                              key: const Key(
+                                                  'gender_female_btn'),
+                                              selected: _gender == 'female',
+                                              onPressed: () => setState(
+                                                  () => _gender = 'female'),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  OrixoIcon(
+                                                    Icons.female_rounded,
+                                                    color: _gender == 'female'
+                                                        ? OrixoColors.voltLime
+                                                        : OrixoColors.textMuted,
+                                                    size: 19,
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Text(
+                                                    l10n.femaleLabel,
+                                                    style: TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color: _gender == 'female'
+                                                          ? OrixoColors.voltLime
+                                                          : OrixoColors
+                                                              .textPrimary,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                                onSelected: (on) {
-                                  setState(() {
-                                    if (on) {
-                                      _joints.add(item.$1);
-                                    } else {
-                                      _joints.remove(item.$1);
-                                    }
-                                  });
-                                },
-                              );
-                            }).toList(),
+                              ],
+                            ),
+                          ),
+
+                          // Remaining Cards (collapse smoothly while typing Name)
+                          OrixoFocusCollapse(
+                            visible: !focusOnlyMode,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const SizedBox(height: 14),
+
+                                // Height, Weight & Live BMI
+                                TactileCarbonCard(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            '${l10n.heightLabel}: ${_heightCm.round()}',
+                                            style: const TextStyle(
+                                                fontWeight: FontWeight.w700),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0x26C2FF0A),
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                              border: Border.all(
+                                                  color: OrixoColors
+                                                      .borderLimeSoft),
+                                            ),
+                                            child: Text(
+                                              l10n.bmiReadout(
+                                                  _bmi.toStringAsFixed(1)),
+                                              style: const TextStyle(
+                                                color: OrixoColors.voltLime,
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      Slider(
+                                        value: _heightCm,
+                                        min: 135,
+                                        max: 220,
+                                        activeColor: OrixoColors.voltLime,
+                                        onChanged: (v) =>
+                                            setState(() => _heightCm = v),
+                                      ),
+                                      Text(
+                                        '${l10n.weightLabel}: ${_weightKg.toStringAsFixed(0)}',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700),
+                                      ),
+                                      Slider(
+                                        value: _weightKg,
+                                        min: 40,
+                                        max: 180,
+                                        activeColor: OrixoColors.voltLime,
+                                        onChanged: (v) =>
+                                            setState(() => _weightKg = v),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        l10n.fitnessLevelLabel,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          color: OrixoColors.textMuted,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          ('beginner', l10n.levelBeginner),
+                                          (
+                                            'intermediate',
+                                            l10n.levelIntermediate
+                                          ),
+                                          ('advanced', l10n.levelAdvanced),
+                                        ].map((item) {
+                                          final selected =
+                                              _fitnessLevel == item.$1;
+                                          return Expanded(
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 3),
+                                              child: OrixoBounceTap(
+                                                child: TactilePillButton(
+                                                  height: 40,
+                                                  padding: const EdgeInsets
+                                                      .symmetric(horizontal: 6),
+                                                  selected: selected,
+                                                  onPressed: () => setState(() =>
+                                                      _fitnessLevel = item.$1),
+                                                  child: Text(
+                                                    item.$2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: selected
+                                                          ? OrixoColors.voltLime
+                                                          : OrixoColors
+                                                              .textPrimary,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        }).toList(),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+
+                                // Capabilities & Joint Sensitivities (Light Jumping question removed)
+                                TactileCarbonCard(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(
+                                        l10n.capabilitiesHeading,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          color: OrixoColors.voltLime,
+                                          fontSize: 13.5,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      SwitchListTile.adaptive(
+                                        contentPadding: EdgeInsets.zero,
+                                        activeThumbColor: OrixoColors.voltLime,
+                                        title: Text(
+                                          l10n.canPushupQuestion,
+                                          style: const TextStyle(fontSize: 13),
+                                        ),
+                                        value: _canDoStandardPushups,
+                                        onChanged: (v) => setState(
+                                            () => _canDoStandardPushups = v),
+                                      ),
+                                      const Divider(
+                                          color: OrixoColors.borderSubtle),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        l10n.jointSensitivitiesLabel,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          color: OrixoColors.textMuted,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children: jointOptions.map((item) {
+                                          final selected =
+                                              _joints.contains(item.$1);
+                                          return FilterChip(
+                                            selected: selected,
+                                            selectedColor:
+                                                const Color(0x33C2FF0A),
+                                            checkmarkColor:
+                                                OrixoColors.voltLime,
+                                            backgroundColor:
+                                                OrixoColors.carbonBottom,
+                                            side: BorderSide(
+                                              color: selected
+                                                  ? OrixoColors.voltLime
+                                                  : OrixoColors.borderSubtle,
+                                            ),
+                                            label: Text(
+                                              item.$2,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: selected
+                                                    ? OrixoColors.voltLime
+                                                    : OrixoColors.textPrimary,
+                                              ),
+                                            ),
+                                            onSelected: (on) {
+                                              setState(() {
+                                                if (on) {
+                                                  _joints.add(item.$1);
+                                                } else {
+                                                  _joints.remove(item.$1);
+                                                }
+                                              });
+                                            },
+                                          );
+                                        }).toList(),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+
+                                OrixoBounceTap(
+                                  enabled: !_saving,
+                                  child: TactileVoltButton(
+                                    key: const Key('profile_submit_btn'),
+                                    onPressed: _saving ? null : _submit,
+                                    child: _saving
+                                        ? const SizedBox(
+                                            width: 22,
+                                            height: 22,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.5,
+                                              color: OrixoColors.textOnVolt,
+                                            ),
+                                          )
+                                        : Text(l10n.continueBtn),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
-
-                    TactileVoltButton(
-                      onPressed: _saving ? null : _submit,
-                      child: _saving
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                color: OrixoColors.textOnVolt,
-                              ),
-                            )
-                          : Text(l10n.continueBtn),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),
