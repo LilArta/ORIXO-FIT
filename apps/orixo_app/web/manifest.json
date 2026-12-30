@@ -1,7 +1,7 @@
 {
     "name": "ORIXO-FIT",
     "short_name": "ORIXO-FIT",
-    "start_url": "/",
+    "start_url": ".",
     "display": "standalone",
     "background_color": "#070906",
     "theme_color": "#070906",
