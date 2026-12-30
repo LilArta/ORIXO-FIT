@@ -78,3 +78,10 @@ VoidCallback listenForWebGyroTilt(void Function(double x, double y) onTilt) {
   if (!kIsWeb) return () {};
   return platform_insets.registerPlatformGyroListener(onTilt);
 }
+
+/// Opens native photo gallery/file picker on Web/iOS PWA and returns a compact
+/// 256x256 center-cropped JPEG base64 string (or null if cancelled).
+Future<String?> pickAvatarPhotoBase64() {
+  if (!kIsWeb) return Future.value(null);
+  return platform_insets.pickPlatformAvatarBase64();
+}

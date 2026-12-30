@@ -8,6 +8,58 @@ import '../../../data/services/api_client.dart';
 import '../../../domain/models/user_profile.dart';
 import '../layout/orixo_safe_insets.dart';
 
+/// User's workout & app preferences stored persistently on-device.
+class UserWorkoutPrefs {
+  const UserWorkoutPrefs({
+    this.defaultRestSeconds = 60,
+    this.barbellWeightKg = 20,
+    this.restNotifications = true,
+    this.hapticFeedback = true,
+    this.persianVoiceCount = true,
+  });
+
+  final int defaultRestSeconds;
+  final int barbellWeightKg;
+  final bool restNotifications;
+  final bool hapticFeedback;
+  final bool persianVoiceCount;
+
+  UserWorkoutPrefs copyWith({
+    int? defaultRestSeconds,
+    int? barbellWeightKg,
+    bool? restNotifications,
+    bool? hapticFeedback,
+    bool? persianVoiceCount,
+  }) {
+    return UserWorkoutPrefs(
+      defaultRestSeconds: defaultRestSeconds ?? this.defaultRestSeconds,
+      barbellWeightKg: barbellWeightKg ?? this.barbellWeightKg,
+      restNotifications: restNotifications ?? this.restNotifications,
+      hapticFeedback: hapticFeedback ?? this.hapticFeedback,
+      persianVoiceCount: persianVoiceCount ?? this.persianVoiceCount,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'default_rest_seconds': defaultRestSeconds,
+        'barbell_weight_kg': barbellWeightKg,
+        'rest_notifications': restNotifications,
+        'haptic_feedback': hapticFeedback,
+        'persian_voice_count': persianVoiceCount,
+      };
+
+  factory UserWorkoutPrefs.fromJson(Map<String, dynamic> json) {
+    return UserWorkoutPrefs(
+      defaultRestSeconds:
+          (json['default_rest_seconds'] as num?)?.toInt() ?? 60,
+      barbellWeightKg: (json['barbell_weight_kg'] as num?)?.toInt() ?? 20,
+      restNotifications: json['rest_notifications'] as bool? ?? true,
+      hapticFeedback: json['haptic_feedback'] as bool? ?? true,
+      persianVoiceCount: json['persian_voice_count'] as bool? ?? true,
+    );
+  }
+}
+
 /// Live system settings controlled exclusively from the Owner Admin Panel (`/admin`).
 class AdminSystemConfig {
   const AdminSystemConfig({
@@ -85,6 +137,10 @@ class OrixoAppController extends ChangeNotifier {
   static const String _profilesStoreKey = 'orixo_profiles_by_phone_v1';
   static const String _bannedPhonesKey = 'orixo_banned_phones_v1';
   static const String _adminConfigKey = 'orixo_admin_config_v1';
+  static const String _workoutPrefsKey = 'orixo_workout_prefs_v1';
+  static const String _joinedEventsKey = 'orixo_joined_events_v1';
+  static const String _avatarsByPhoneKey = 'orixo_avatars_by_phone_v1';
+  static const String _fullPackKeyPrefix = 'orixo_full_3d_pack_';
 
   Locale _locale = const Locale('fa');
   Locale get locale => _locale;
@@ -124,7 +180,29 @@ class OrixoAppController extends ChangeNotifier {
   final Set<String> _bannedPhones = {};
   Set<String> get bannedPhones => Set.unmodifiable(_bannedPhones);
 
+  UserWorkoutPrefs _workoutPrefs = const UserWorkoutPrefs();
+  UserWorkoutPrefs get workoutPrefs => _workoutPrefs;
+
+  final Set<String> _joinedEvents = {'event_streak_30'};
+  Set<String> get joinedEvents => Set.unmodifiable(_joinedEvents);
+
+  final Map<String, String> _avatarsByPhone = {};
+  String? get currentAvatarBase64 {
+    final u = _session?.user;
+    if (u == null) return null;
+    final key = _profileStorageKeyFor(u);
+    if (key == null) return null;
+    return _avatarsByPhone[key];
+  }
+
+  int _fullPackDownloadPercent = 13; // Starter ~13.2 MB / 104 MB pre-cached
+  int get fullPackDownloadPercent => _fullPackDownloadPercent;
+  bool get isFullOfflinePackDownloaded => _fullPackDownloadPercent >= 100;
+  bool _isDownloadingFullPack = false;
+  bool get isDownloadingFullPack => _isDownloadingFullPack;
+
   Timer? _cacheTimer;
+  Timer? _fullPackTimer;
   VoidCallback? _removeStorageSyncListener;
 
   static String normalizePhoneKey(String raw) =>
@@ -171,6 +249,32 @@ class OrixoAppController extends ChangeNotifier {
     _bannedPhones
       ..clear()
       ..addAll(bannedList.map(normalizePhoneKey));
+
+    // Load Workout Preferences, Events, Avatars & Offline 3D Pack status
+    final wpRaw = prefs.getString(_workoutPrefsKey);
+    if (wpRaw != null && wpRaw.isNotEmpty) {
+      try {
+        _workoutPrefs =
+            UserWorkoutPrefs.fromJson(jsonDecode(wpRaw) as Map<String, dynamic>);
+      } catch (_) {}
+    }
+    final eventsList = prefs.getStringList(_joinedEventsKey);
+    if (eventsList != null) {
+      _joinedEvents
+        ..clear()
+        ..addAll(eventsList);
+    }
+    final avatarsRaw = prefs.getString(_avatarsByPhoneKey);
+    if (avatarsRaw != null && avatarsRaw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(avatarsRaw) as Map<String, dynamic>;
+        _avatarsByPhone
+          ..clear()
+          ..addAll(decoded.map((k, v) => MapEntry(k, v.toString())));
+      } catch (_) {}
+    }
+    _fullPackDownloadPercent =
+        prefs.getInt('$_fullPackKeyPrefix$_selectedGender') ?? 13;
 
     // Load Active Session (keep suspended session loaded so router locks entire website on /suspended!)
     final userJson = prefs.getString('orixo_user_json');
@@ -230,7 +334,17 @@ class OrixoAppController extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('orixo_gender', gender);
     _silentCachePercent = prefs.getInt('orixo_cache_pct_$gender') ?? 0;
-    notifyListeners();
+    _fullPackDownloadPercent = prefs.getInt('$_fullPackKeyPrefix$gender') ?? 13;
+    if (_session != null && _session!.user.gender != gender) {
+      final updated = _session!.user.copyWith(gender: gender);
+      await setSession(AuthSession(
+        accessToken: _session!.accessToken,
+        refreshToken: _session!.refreshToken,
+        user: updated,
+      ));
+    } else {
+      notifyListeners();
+    }
     startSilentGenderPrecache();
   }
 
@@ -371,6 +485,103 @@ class OrixoAppController extends ChangeNotifier {
     await prefs.remove('orixo_access_token');
     await prefs.remove('orixo_refresh_token');
     await prefs.remove('orixo_user_json');
+    notifyListeners();
+  }
+
+  // ==================== PRO PROFILE, AVATAR, OFFLINE 3D & EVENTS ====================
+
+  Future<void> setAvatarBase64(String? base64Jpeg) async {
+    final u = _session?.user;
+    if (u == null) return;
+    final key = _profileStorageKeyFor(u);
+    if (key == null) return;
+    if (base64Jpeg == null || base64Jpeg.isEmpty) {
+      _avatarsByPhone.remove(key);
+    } else {
+      _avatarsByPhone[key] = base64Jpeg;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_avatarsByPhoneKey, jsonEncode(_avatarsByPhone));
+    notifyListeners();
+  }
+
+  Future<void> updateWorkoutPrefs(UserWorkoutPrefs prefsModel) async {
+    _workoutPrefs = prefsModel;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_workoutPrefsKey, jsonEncode(prefsModel.toJson()));
+    notifyListeners();
+  }
+
+  Future<void> toggleEventJoined(String eventId) async {
+    if (_joinedEvents.contains(eventId)) {
+      _joinedEvents.remove(eventId);
+    } else {
+      _joinedEvents.add(eventId);
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_joinedEventsKey, _joinedEvents.toList());
+    notifyListeners();
+  }
+
+  Future<void> updateUserCapabilities({
+    bool? canDoJumping,
+    bool? canDoStandardPushups,
+    List<String>? jointSensitivities,
+    String? displayName,
+    int? heightCm,
+    double? weightKg,
+    String? fitnessLevel,
+    String? gender,
+  }) async {
+    final current = _session;
+    if (current == null) return;
+    final u = current.user;
+    final nextH = heightCm ?? u.heightCm ?? 178;
+    final nextW = weightKg ?? u.weightKg ?? 80.0;
+    final nextBmi = double.parse(
+      (nextW / ((nextH / 100.0) * (nextH / 100.0))).toStringAsFixed(1),
+    );
+    final updated = u.copyWith(
+      displayName: displayName ?? u.displayName,
+      gender: gender ?? u.gender,
+      heightCm: nextH,
+      weightKg: nextW,
+      bmi: nextBmi,
+      fitnessLevel: fitnessLevel ?? u.fitnessLevel,
+      canDoJumping: canDoJumping ?? u.canDoJumping,
+      canDoStandardPushups: canDoStandardPushups ?? u.canDoStandardPushups,
+      jointSensitivities: jointSensitivities ?? u.jointSensitivities,
+    );
+    await setSession(AuthSession(
+      accessToken: current.accessToken,
+      refreshToken: current.refreshToken,
+      user: updated,
+    ));
+  }
+
+  void startDownloadFullOfflinePack() {
+    if (_isDownloadingFullPack || _fullPackDownloadPercent >= 100) return;
+    _isDownloadingFullPack = true;
+    notifyListeners();
+    _fullPackTimer?.cancel();
+    _fullPackTimer = Timer.periodic(const Duration(milliseconds: 120), (t) async {
+      _fullPackDownloadPercent = (_fullPackDownloadPercent + 6).clamp(0, 100);
+      if (_fullPackDownloadPercent >= 100) {
+        t.cancel();
+        _isDownloadingFullPack = false;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setInt('$_fullPackKeyPrefix$_selectedGender', 100);
+      }
+      notifyListeners();
+    });
+  }
+
+  Future<void> clearOffline3DCache() async {
+    _fullPackTimer?.cancel();
+    _isDownloadingFullPack = false;
+    _fullPackDownloadPercent = 13; // Keeps 13.2 MB core starter catalog/rig
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('$_fullPackKeyPrefix$_selectedGender', 13);
     notifyListeners();
   }
 
@@ -581,6 +792,7 @@ class OrixoAppController extends ChangeNotifier {
   void dispose() {
     _removeStorageSyncListener?.call();
     _cacheTimer?.cancel();
+    _fullPackTimer?.cancel();
     localeNotifier.dispose();
     super.dispose();
   }

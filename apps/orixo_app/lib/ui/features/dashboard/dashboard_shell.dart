@@ -7,6 +7,7 @@ import '../../core/state/app_controller.dart';
 import '../../core/theme/orixo_theme.dart';
 import '../../core/widgets/orixo_motion.dart';
 import 'widgets/orixo_floating_navbar.dart';
+import 'widgets/profile_tab_view.dart';
 
 class DashboardShell extends StatefulWidget {
   const DashboardShell({super.key, required this.controller});
@@ -522,84 +523,10 @@ class _DashboardShellState extends State<DashboardShell> {
             subtitle: l10n.phase2ComingSoon,
           );
         } else {
-          body = ListView(
+          body = ProfileTabView(
             key: const ValueKey('dash_tab_3'),
-            padding: EdgeInsets.fromLTRB(
-              20,
-              safe.top + 14,
-              20,
-              safe.bottom + 116,
-            ),
-            children: [
-              TactileCarbonCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      user?.effectiveName ?? 'شکارچی',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      user?.phoneE164 ?? user?.email ?? '',
-                      textDirection: TextDirection.ltr,
-                      style: const TextStyle(color: OrixoColors.textMuted),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        if (user?.gender != null)
-                          _StatChip(
-                            label: user!.gender == 'male'
-                                ? l10n.maleLabel
-                                : l10n.femaleLabel,
-                          ),
-                        if (user?.weightKg != null)
-                          _StatChip(
-                              label: '${user!.weightKg!.toStringAsFixed(0)} kg'),
-                        if (user?.bmi != null)
-                          _StatChip(
-                              label:
-                                  l10n.bmiReadout(user!.bmi!.toStringAsFixed(1))),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              OrixoBounceTap(
-                child: TactilePillButton(
-                  height: 50,
-                  onPressed: () async {
-                    await widget.controller.logout();
-                    if (context.mounted) context.go('/auth');
-                  },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const OrixoIcon(
-                        Icons.logout_rounded,
-                        size: 18,
-                        color: Color(0xFFFF6B6B),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        l10n.logoutBtn,
-                        style: const TextStyle(
-                          color: Color(0xFFFF6B6B),
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+            controller: widget.controller,
+            safe: safe,
           );
         }
 
@@ -811,32 +738,6 @@ class _PhasePlaceholder extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StatChip extends StatelessWidget {
-  const _StatChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: const Color(0x1EC2FF0A),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: OrixoColors.borderLimeSoft),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: OrixoColors.voltLime,
         ),
       ),
     );

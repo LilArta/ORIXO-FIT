@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
 
@@ -26,6 +27,9 @@ external void _jsAddGyroListener(JSFunction cb);
 
 @JS('__orixoRemoveGyroListener')
 external void _jsRemoveGyroListener(JSFunction cb);
+
+@JS('__orixoPickAvatarImage')
+external void _jsPickAvatarImage(JSFunction onDone);
 
 WebSafeInsetsData readPlatformWebSafeInsets() {
   try {
@@ -92,4 +96,20 @@ VoidCallback registerPlatformGyroListener(
   } catch (_) {
     return () {};
   }
+}
+
+Future<String?> pickPlatformAvatarBase64() {
+  final completer = Completer<String?>();
+  try {
+    final cb = ((JSString result) {
+      final raw = result.toDart;
+      if (!completer.isCompleted) {
+        completer.complete(raw.isEmpty ? null : raw);
+      }
+    }).toJS;
+    _jsPickAvatarImage(cb);
+  } catch (_) {
+    if (!completer.isCompleted) completer.complete(null);
+  }
+  return completer.future;
 }

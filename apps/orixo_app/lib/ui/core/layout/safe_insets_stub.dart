@@ -31,3 +31,5 @@ VoidCallback registerPlatformGyroListener(
 ) {
   return () {};
 }
+
+Future<String?> pickPlatformAvatarBase64() async => null;

@@ -178,6 +178,72 @@
         if (idx !== -1) gyroListeners.splice(idx, 1);
       };
 
+      // Client-side avatar image picker: center-crops & compresses to 256x256 JPEG base64
+      // so iPhone 12MP photos stay tiny (~18 KB) and persist cleanly in localStorage.
+      window.__orixoPickAvatarImage = function (onDone) {
+        try {
+          var input = document.createElement('input');
+          input.type = 'file';
+          input.accept = 'image/*';
+          input.style.display = 'none';
+          document.body.appendChild(input);
+
+          var cleaned = false;
+          function cleanup() {
+            if (cleaned) return;
+            cleaned = true;
+            if (input.parentNode) input.parentNode.removeChild(input);
+          }
+
+          input.onchange = function () {
+            var file = input.files && input.files[0];
+            if (!file) {
+              cleanup();
+              onDone('');
+              return;
+            }
+            var reader = new FileReader();
+            reader.onload = function (ev) {
+              var img = new Image();
+              img.onload = function () {
+                try {
+                  var size = 256;
+                  var canvas = document.createElement('canvas');
+                  canvas.width = size;
+                  canvas.height = size;
+                  var ctx = canvas.getContext('2d');
+                  var minSide = Math.min(img.width, img.height);
+                  var sx = (img.width - minSide) / 2;
+                  var sy = (img.height - minSide) / 2;
+                  ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+                  var dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+                  var base64 = dataUrl.split(',')[1] || '';
+                  cleanup();
+                  onDone(base64);
+                } catch (e) {
+                  cleanup();
+                  onDone('');
+                }
+              };
+              img.onerror = function () {
+                cleanup();
+                onDone('');
+              };
+              img.src = ev.target.result;
+            };
+            reader.onerror = function () {
+              cleanup();
+              onDone('');
+            };
+            reader.readAsDataURL(file);
+          };
+
+          input.click();
+        } catch (e) {
+          onDone('');
+        }
+      };
+
       if (window.visualViewport) {
         window.visualViewport.addEventListener('resize', function () {
           var h = window.visualViewport.height;

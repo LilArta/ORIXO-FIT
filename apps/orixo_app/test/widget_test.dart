@@ -157,11 +157,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('اقدام سریع'), findsOneWidget);
 
-    // Close sheet, logout, and re-login with the SAME phone -> skips profile-setup directly to dashboard!
+    // Close sheet, inspect Pro Profile tab (Identity + Avatar Picker, Body/BMI without log-weight, Offline 3D, Prefs, Events), then logout!
     Navigator.of(tester.element(find.text('اقدام سریع'))).pop();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('nav_tab_profile')));
     await tester.pumpAndSettle();
+
+    final profileList = find.byKey(const ValueKey('profile_tab_listview'));
+    expect(find.byKey(const Key('profile_avatar_picker_btn')), findsOneWidget);
+    expect(find.text('ثبت وزن امروز'), findsNothing);
+    expect(find.text('اتصال به مربی'), findsNothing);
+
+    await tester.dragUntilVisible(
+      find.text('وضعیت بدنی و مفاصل'),
+      profileList,
+      const Offset(0, -250),
+    );
+    expect(find.text('وضعیت بدنی و مفاصل'), findsOneWidget);
+    expect(find.text('ثبت وزن امروز'), findsNothing);
+
+    await tester.dragUntilVisible(
+      find.text('مدیریت حافظه آفلاین 3D'),
+      profileList,
+      const Offset(0, -250),
+    );
+    expect(find.text('مدیریت حافظه آفلاین 3D'), findsOneWidget);
+
+    await tester.dragUntilVisible(
+      find.text('تنظیمات تمرین و اپلیکیشن'),
+      profileList,
+      const Offset(0, -250),
+    );
+    expect(find.text('تنظیمات تمرین و اپلیکیشن'), findsOneWidget);
+
+    await tester.dragUntilVisible(
+      find.text('رویدادها و چالش‌ها (Events)'),
+      profileList,
+      const Offset(0, -250),
+    );
+    expect(find.text('رویدادها و چالش‌ها (Events)'), findsOneWidget);
+
+    await tester.dragUntilVisible(
+      find.byKey(const Key('event_toggle_event_pushup_500')),
+      profileList,
+      const Offset(0, -200),
+    );
+    await tester.tap(find.byKey(const Key('event_toggle_event_pushup_500')));
+    await tester.pumpAndSettle();
+    expect(find.text('در حال انجام ✓'), findsOneWidget);
+
+    await tester.dragUntilVisible(
+      find.text('خروج از حساب'),
+      profileList,
+      const Offset(0, -250),
+    );
     await tester.tap(find.text('خروج از حساب'));
     await tester.pumpAndSettle();
     expect(find.text('ORIXO-FIT'), findsOneWidget);
