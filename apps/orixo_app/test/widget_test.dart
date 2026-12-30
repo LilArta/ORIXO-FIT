@@ -57,4 +57,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Choose Your Language'), findsOneWidget);
   });
+
+  testWidgets('Intro carousel Next and Back navigate all 3 slides into Auth screen',
+      (tester) async {
+    final controller = OrixoAppController();
+    addTearDown(controller.dispose);
+    await controller.init();
+
+    await tester.pumpWidget(OrixoFitApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    // Tap Continue (ادامه) -> Intro Slide 1
+    await tester.tap(find.text('ادامه'));
+    await tester.pumpAndSettle();
+    expect(find.text('360° 3D ENGINE'), findsOneWidget);
+
+    // Tap Next -> Slide 2
+    await tester.tap(find.byKey(const Key('intro_next_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('ROM 92° · CAMERA AI'), findsOneWidget);
+
+    // Tap Back -> returns to Slide 1 (NOT Language Picker)
+    await tester.tap(find.byKey(const Key('intro_back_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('360° 3D ENGINE'), findsOneWidget);
+
+    // Advance Slide 1 -> Slide 2 -> Slide 3 -> Auth
+    await tester.tap(find.byKey(const Key('intro_next_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('intro_next_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('HUNTER RANK E → S'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('intro_next_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('ورود با شماره موبایل'), findsOneWidget);
+  });
 }

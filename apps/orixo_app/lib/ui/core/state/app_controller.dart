@@ -21,6 +21,7 @@ class OrixoAppController extends ChangeNotifier {
   Locale _locale = const Locale('fa');
   Locale get locale => _locale;
   bool get isPersian => _locale.languageCode == 'fa';
+  final ValueNotifier<Locale> localeNotifier = ValueNotifier(const Locale('fa'));
 
   bool _languageChosen = false;
   bool get languageChosen => _languageChosen;
@@ -48,6 +49,7 @@ class OrixoAppController extends ChangeNotifier {
     final savedLang = prefs.getString('orixo_lang');
     if (savedLang == 'fa' || savedLang == 'en') {
       _locale = Locale(savedLang!);
+      localeNotifier.value = _locale;
       _languageChosen = true;
     }
     _introSeen = prefs.getBool('orixo_intro_seen') ?? false;
@@ -73,6 +75,7 @@ class OrixoAppController extends ChangeNotifier {
 
   Future<void> setLanguage(String langCode, {bool markChosen = true}) async {
     _locale = Locale(langCode);
+    localeNotifier.value = _locale;
     if (markChosen) _languageChosen = true;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('orixo_lang', langCode);
@@ -183,6 +186,7 @@ class OrixoAppController extends ChangeNotifier {
   @override
   void dispose() {
     _cacheTimer?.cancel();
+    localeNotifier.dispose();
     super.dispose();
   }
 }

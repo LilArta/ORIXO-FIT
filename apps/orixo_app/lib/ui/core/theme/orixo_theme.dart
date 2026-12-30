@@ -456,41 +456,51 @@ class TactileVoltButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final disabled = onPressed == null;
+    final radius = BorderRadius.circular(borderRadius);
     return Opacity(
       opacity: disabled ? 0.5 : 1.0,
-      child: GestureDetector(
-        onTap: onPressed,
-        child: Container(
-          height: height,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(borderRadius),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [OrixoColors.voltLimeLight, OrixoColors.voltLimeDeep],
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x99000000),
-                offset: Offset(4, 7),
-                blurRadius: 16,
-              ),
-              BoxShadow(
-                color: Color(0x38C2FF0A),
-                offset: Offset(0, 0),
-                blurRadius: 14,
-              ),
-            ],
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [OrixoColors.voltLimeLight, OrixoColors.voltLimeDeep],
           ),
-          child: DefaultTextStyle.merge(
-            style: const TextStyle(
-              color: OrixoColors.textOnVolt,
-              fontWeight: FontWeight.w800,
-              fontSize: 15,
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x99000000),
+              offset: Offset(4, 7),
+              blurRadius: 16,
             ),
-            child: child,
+            BoxShadow(
+              color: Color(0x38C2FF0A),
+              offset: Offset(0, 0),
+              blurRadius: 14,
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: radius,
+            splashColor: const Color(0x26080B05),
+            highlightColor: const Color(0x14080B05),
+            child: Container(
+              height: height,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: DefaultTextStyle.merge(
+                style: const TextStyle(
+                  color: OrixoColors.textOnVolt,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                ),
+                child: child,
+              ),
+            ),
           ),
         ),
       ),
@@ -517,37 +527,47 @@ class TactilePillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onPressed,
-      child: Container(
-        height: height,
-        padding: padding,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [OrixoColors.pillTop, OrixoColors.pillBottom],
-          ),
-          border: Border.all(
-            color: selected ? OrixoColors.voltLime : OrixoColors.borderSubtle,
-            width: selected ? 1.5 : 1,
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0xB3000000),
-              offset: Offset(4, 5),
-              blurRadius: 10,
-            ),
-            BoxShadow(
-              color: Color(0x14B9FF18),
-              offset: Offset(-2, -2),
-              blurRadius: 6,
-            ),
-          ],
+    final radius = BorderRadius.circular(999);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [OrixoColors.pillTop, OrixoColors.pillBottom],
         ),
-        child: child,
+        border: Border.all(
+          color: selected ? OrixoColors.voltLime : OrixoColors.borderSubtle,
+          width: selected ? 1.5 : 1,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0xB3000000),
+            offset: Offset(4, 5),
+            blurRadius: 10,
+          ),
+          BoxShadow(
+            color: Color(0x14B9FF18),
+            offset: Offset(-2, -2),
+            blurRadius: 6,
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: radius,
+          splashColor: const Color(0x22C2FF0A),
+          highlightColor: const Color(0x14C2FF0A),
+          child: Container(
+            height: height,
+            padding: padding,
+            alignment: Alignment.center,
+            child: child,
+          ),
+        ),
       ),
     );
   }

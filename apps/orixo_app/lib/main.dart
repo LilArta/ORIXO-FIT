@@ -28,22 +28,24 @@ class OrixoFitApp extends StatefulWidget {
 
 class _OrixoFitAppState extends State<OrixoFitApp> {
   late final GoRouter _router;
+  late final ThemeData _theme;
 
   @override
   void initState() {
     super.initState();
     _router = buildAppRouter(widget.controller);
+    _theme = buildOrixoTheme();
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: widget.controller,
-      builder: (context, _) {
+    return ValueListenableBuilder<Locale>(
+      valueListenable: widget.controller.localeNotifier,
+      builder: (context, locale, _) {
         return MaterialApp.router(
           debugShowCheckedModeBanner: false,
           title: 'ORIXO-FIT',
-          locale: widget.controller.locale,
+          locale: locale,
           supportedLocales: const [
             Locale('fa'),
             Locale('en'),
@@ -52,10 +54,10 @@ class _OrixoFitAppState extends State<OrixoFitApp> {
             AppLocalizations.delegate,
             ...GlobalMaterialLocalizations.delegates,
           ],
-          theme: buildOrixoTheme(),
+          theme: _theme,
           routerConfig: _router,
           builder: (context, child) => OrixoLocaleTransition(
-            localeCode: widget.controller.locale.languageCode,
+            localeCode: locale.languageCode,
             child: child ?? const SizedBox.shrink(),
           ),
         );
