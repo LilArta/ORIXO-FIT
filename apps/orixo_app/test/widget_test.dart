@@ -3,11 +3,23 @@ import 'package:material_ui/material_ui.dart';
 import 'package:orixo_app/main.dart';
 import 'package:orixo_app/ui/core/state/app_controller.dart';
 import 'package:orixo_app/ui/core/theme/orixo_theme.dart';
+import 'package:orixo_app/ui/core/utils/orixo_numerals.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  test('OrixoNumerals keeps Latin digits in 3D/English tags and uses Persian in Persian context', () {
+    expect(OrixoNumerals.smartFormat('3D ✓'), '3D ✓');
+    expect(OrixoNumerals.smartFormat('360° 3D ENGINE'), '360° 3D ENGINE');
+    expect(OrixoNumerals.smartFormat('684 3D'), '684 3D');
+    expect(OrixoNumerals.smartFormat('684 حرکت 3D'), '۶۸۴ حرکت 3D');
+    expect(OrixoNumerals.smartFormat('ست 3 از 4 • 80 کیلوگرم'), 'ست ۳ از ۴ • ۸۰ کیلوگرم');
+    expect(OrixoNumerals.smartFormat('پک 3D آماده (12.1 MB)'), 'پک 3D آماده (12.1 MB)');
+    expect(OrixoNumerals.smartFormat('+120 XP'), '+120 XP');
+    expect(OrixoNumerals.smartFormat('684 حرکت', isPersianLocale: false), '684 حرکت');
   });
 
   testWidgets('First launch shows bilingual Language Picker with LTR-locked OrixoIcon',

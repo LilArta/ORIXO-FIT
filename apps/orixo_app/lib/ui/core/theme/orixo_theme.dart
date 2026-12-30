@@ -27,7 +27,7 @@ abstract final class OrixoColors {
 ThemeData buildOrixoTheme() {
   return ThemeData(
     brightness: Brightness.dark,
-    fontFamily: 'Vazirmatn',
+    fontFamily: 'ModamPro',
     scaffoldBackgroundColor: OrixoColors.bgObsidian,
     colorScheme: const ColorScheme.dark(
       primary: OrixoColors.voltLime,
