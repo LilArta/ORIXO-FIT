@@ -2,13 +2,18 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/services/api_client.dart';
-import '../../../l10n/app_localizations.dart';
 import '../../core/state/app_controller.dart';
 import '../../core/theme/orixo_theme.dart';
+import '../../core/utils/orixo_numerals.dart';
 
-/// Bilingual Dual-Mode Auth Screen:
-/// - Persian (FA): Mobile number + Dev Mock OTP banner at top (SMS-ready)
-/// - English (EN): Username + Email + Password (Argon2id)
+/// Persian-only Mobile OTP Login Screen:
+/// - Starts with an EMPTY phone input (user types their own number).
+/// - Clean "شماره موبایل" label above the field (never puts "(مثلاً ...)" on the border).
+/// - Distraction-free focused typing mode (matching reference image_4.png):
+///   while typing in the phone field, ONLY the carbon phone input box stays visible above
+///   the keyboard (using a persistent GlobalKey so iOS Safari keyboard never flickers).
+///   Closing keyboard / tapping Done returns smoothly to the full login view with "دریافت کد تایید".
+/// - Top floating simulated SMS banner showing the 6-digit code for manual entry.
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.controller});
 
@@ -19,46 +24,69 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  // FA OTP state
-  final _phoneCtrl = TextEditingController(text: '09123456789');
+  final _phoneCtrl = TextEditingController();
   final _otpCtrl = TextEditingController();
+  final _phoneFocus = FocusNode();
+  final _otpFocus = FocusNode();
+  final _phoneFieldKey = GlobalKey();
+
+  bool _isPhoneFocused = false;
   bool _otpSent = false;
-  String? _devOtpBanner;
-
-  // EN Email/Username state
-  bool _isRegisterMode = true;
-  final _usernameCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController();
-  final _identifierCtrl = TextEditingController();
-  final _passwordCtrl = TextEditingController();
-
+  String? _mockSmsCode;
   bool _loading = false;
   String? _errorText;
 
   @override
+  void initState() {
+    super.initState();
+    _phoneFocus.addListener(_handlePhoneFocusChange);
+  }
+
+  void _handlePhoneFocusChange() {
+    if (!mounted) return;
+    if (_isPhoneFocused != _phoneFocus.hasFocus) {
+      setState(() => _isPhoneFocused = _phoneFocus.hasFocus);
+    }
+  }
+
+  @override
   void dispose() {
+    _phoneFocus.removeListener(_handlePhoneFocusChange);
+    _phoneFocus.dispose();
+    _otpFocus.dispose();
     _phoneCtrl.dispose();
     _otpCtrl.dispose();
-    _usernameCtrl.dispose();
-    _emailCtrl.dispose();
-    _identifierCtrl.dispose();
-    _passwordCtrl.dispose();
     super.dispose();
   }
 
+  String _normalizedPhoneDigits() {
+    final latin = OrixoNumerals.toLatin(_phoneCtrl.text.trim());
+    return latin.replaceAll(RegExp(r'[^0-9]'), '');
+  }
+
   Future<void> _sendOtp() async {
+    _phoneFocus.unfocus();
+    final digits = _normalizedPhoneDigits();
+    if (digits.length != 11 || !digits.startsWith('09')) {
+      setState(() {
+        _errorText = 'لطفاً شماره موبایل ۱۱ رقمی (شروع با 09) وارد کنید.';
+      });
+      return;
+    }
+
     setState(() {
       _loading = true;
       _errorText = null;
     });
     try {
       final res = await widget.controller.api.requestOtp(
-        phone: _phoneCtrl.text.trim(),
+        phone: digits,
         language: 'fa',
       );
       setState(() {
         _otpSent = true;
-        _devOtpBanner = res.devOtpPreview;
+        _mockSmsCode = res.devOtpPreview;
+        _otpCtrl.clear();
       });
     } on OrixoApiException catch (e) {
       setState(() => _errorText = e.message);
@@ -68,46 +96,30 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _verifyOtp() async {
+    _otpFocus.unfocus();
+    final digits = _normalizedPhoneDigits();
+    final code = OrixoNumerals.toLatin(_otpCtrl.text.trim())
+        .replaceAll(RegExp(r'[^0-9]'), '');
+
+    if (code.length != 6) {
+      setState(() => _errorText = 'لطفاً کد تایید ۶ رقمی بالا را کامل وارد کنید.');
+      return;
+    }
+
     setState(() {
       _loading = true;
       _errorText = null;
     });
     try {
       final session = await widget.controller.api.verifyOtp(
-        phone: _phoneCtrl.text.trim(),
-        code: _otpCtrl.text.trim(),
+        phone: digits,
+        code: code,
       );
       await widget.controller.setSession(session);
       if (mounted) {
-        context.go(session.user.onboardingCompleted ? '/dashboard' : '/profile-setup');
-      }
-    } on OrixoApiException catch (e) {
-      setState(() => _errorText = e.message);
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _submitEnglishAuth() async {
-    setState(() {
-      _loading = true;
-      _errorText = null;
-    });
-    try {
-      final session = _isRegisterMode
-          ? await widget.controller.api.registerEmail(
-              username: _usernameCtrl.text.trim(),
-              email: _emailCtrl.text.trim(),
-              password: _passwordCtrl.text,
-              language: 'en',
-            )
-          : await widget.controller.api.loginEmail(
-              identifier: _identifierCtrl.text.trim(),
-              password: _passwordCtrl.text,
-            );
-      await widget.controller.setSession(session);
-      if (mounted) {
-        context.go(session.user.onboardingCompleted ? '/dashboard' : '/profile-setup');
+        context.go(
+          session.user.onboardingCompleted ? '/dashboard' : '/profile-setup',
+        );
       }
     } on OrixoApiException catch (e) {
       setState(() => _errorText = e.message);
@@ -118,311 +130,361 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final focusOnlyMode = _isPhoneFocused && !_otpSent;
 
-    return Scaffold(
-      body: CalorieRaysBackground(
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: ListenableBuilder(
-                  listenable: widget.controller,
-                  builder: (context, _) {
-                    final isFa = widget.controller.isPersian;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Top Bar: Back + Language Switcher
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            TactilePillButton(
-                              height: 40,
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                              onPressed: () => context.go('/intro'),
-                              child: const OrixoArrowIcon(
-                                isForward: false,
-                                color: OrixoColors.textPrimary,
-                                size: 20,
-                                strokeWidth: 2.8,
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        resizeToAvoidBottomInset: true,
+        body: CalorieRaysBackground(
+          child: SafeArea(
+            child: Stack(
+              children: [
+                Center(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: focusOnlyMode ? 32 : 24,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Back pill (hidden during focused phone typing)
+                          if (!focusOnlyMode) ...[
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: TactilePillButton(
+                                height: 42,
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                onPressed: () {
+                                  if (_otpSent) {
+                                    setState(() {
+                                      _otpSent = false;
+                                      _mockSmsCode = null;
+                                      _errorText = null;
+                                    });
+                                  } else {
+                                    context.go('/intro');
+                                  }
+                                },
+                                child: const OrixoArrowIcon(
+                                  isForward: false,
+                                  color: OrixoColors.textPrimary,
+                                  size: 20,
+                                  strokeWidth: 2.8,
+                                ),
                               ),
                             ),
-                            TactilePillButton(
-                              height: 40,
-                              padding: const EdgeInsets.symmetric(horizontal: 14),
-                              selected: true,
-                              onPressed: () {
-                                setState(() {
-                                  _errorText = null;
-                                  _otpSent = false;
-                                  _devOtpBanner = null;
-                                });
-                                widget.controller.setLanguage(isFa ? 'en' : 'fa');
-                              },
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const OrixoIcon(
-                                    Icons.translate_rounded,
-                                    size: 16,
-                                    color: OrixoColors.voltLime,
-                                  ),
-                                  const SizedBox(width: 6),
+                            const SizedBox(height: 24),
+                          ],
+
+                          // Single persistent carbon card so the TextField NEVER remounts
+                          // when entering/exiting distraction-free focused typing mode.
+                          TactileCarbonCard(
+                            padding: EdgeInsets.fromLTRB(
+                              focusOnlyMode ? 16 : 22,
+                              focusOnlyMode ? 14 : 22,
+                              focusOnlyMode ? 16 : 22,
+                              focusOnlyMode ? 16 : 22,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (!focusOnlyMode) ...[
                                   Text(
-                                    isFa ? 'English' : 'فارسی',
+                                    _otpSent
+                                        ? 'کد تایید را وارد کنید'
+                                        : 'ورود با شماره موبایل',
+                                    style: const TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w900,
+                                      color: OrixoColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    _otpSent
+                                        ? 'کد ۶ رقمی نمایش‌داده‌شده در بالای صفحه را برای شماره ${_phoneCtrl.text.trim()} وارد کنید.'
+                                        : 'شماره موبایل خود را وارد کنید تا کد تایید برایتان ارسال شود.',
                                     style: const TextStyle(
                                       fontSize: 12.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: OrixoColors.voltLime,
+                                      height: 1.5,
+                                      color: OrixoColors.textMuted,
                                     ),
                                   ),
+                                  const SizedBox(height: 20),
                                 ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 18),
 
-                        // Dev Mock OTP Auto-Fill Banner at Top (FA Mode)
-                        if (isFa && _devOtpBanner != null) ...[
-                          GestureDetector(
-                            onTap: () {
-                              _otpCtrl.text = _devOtpBanner!;
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(20),
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    OrixoColors.voltLimeLight,
-                                    OrixoColors.voltLimeDeep,
-                                  ],
-                                ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x44C2FF0A),
-                                    blurRadius: 20,
+                                if (!_otpSent) ...[
+                                  const Text(
+                                    'شماره موبایل',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: OrixoColors.textSecondary,
+                                    ),
                                   ),
-                                ],
-                              ),
-                              child: Row(
-                                children: [
-                                  const OrixoIcon(
-                                    Icons.sms_rounded,
-                                    color: OrixoColors.textOnVolt,
-                                    size: 24,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          l10n.devOtpBannerTitle,
-                                          style: const TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: OrixoColors.textOnVolt,
+                                  const SizedBox(height: 10),
+                                  KeyedSubtree(
+                                    key: _phoneFieldKey,
+                                    child: TextField(
+                                      key: const Key('phone_input_field'),
+                                      controller: _phoneCtrl,
+                                      focusNode: _phoneFocus,
+                                      keyboardType: TextInputType.phone,
+                                      textInputAction: TextInputAction.done,
+                                      textDirection: TextDirection.ltr,
+                                      maxLength: 11,
+                                      style: const TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 1.4,
+                                        color: OrixoColors.textPrimary,
+                                      ),
+                                      onSubmitted: (_) => _phoneFocus.unfocus(),
+                                      decoration: InputDecoration(
+                                        hintText: '09123456789',
+                                        hintTextDirection: TextDirection.ltr,
+                                        hintStyle: const TextStyle(
+                                          color: OrixoColors.textMuted,
+                                          fontSize: 16,
+                                          letterSpacing: 1.2,
+                                        ),
+                                        counterText: '',
+                                        suffixIcon: const OrixoIcon(
+                                          Icons.phone_iphone_rounded,
+                                          color: OrixoColors.textMuted,
+                                          size: 20,
+                                        ),
+                                        filled: true,
+                                        fillColor: const Color(0xFF0A0D08),
+                                        contentPadding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 15,
+                                        ),
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(18),
+                                          borderSide: const BorderSide(
+                                            color: OrixoColors.borderSubtle,
                                           ),
                                         ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          l10n.devOtpTapFill(_devOtpBanner!),
-                                          style: const TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w900,
-                                            color: OrixoColors.textOnVolt,
+                                        enabledBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(18),
+                                          borderSide: const BorderSide(
+                                            color: OrixoColors.borderSubtle,
                                           ),
                                         ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-
-                        TactileCarbonCard(
-                          padding: const EdgeInsets.all(22),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                isFa
-                                    ? l10n.loginTitleFa
-                                    : (_isRegisterMode
-                                        ? l10n.registerTitleEn
-                                        : l10n.loginTitleEn),
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w900,
-                                  color: OrixoColors.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 18),
-
-                              if (isFa) ...[
-                                TextField(
-                                  controller: _phoneCtrl,
-                                  keyboardType: TextInputType.phone,
-                                  textDirection: TextDirection.ltr,
-                                  decoration: InputDecoration(
-                                    labelText: l10n.phoneLabel,
-                                    prefixIcon: const OrixoIcon(
-                                      Icons.phone_iphone_rounded,
-                                      color: OrixoColors.voltLime,
-                                    ),
-                                  ),
-                                ),
-                                if (_otpSent) ...[
-                                  const SizedBox(height: 14),
-                                  TextField(
-                                    controller: _otpCtrl,
-                                    keyboardType: TextInputType.number,
-                                    textDirection: TextDirection.ltr,
-                                    maxLength: 6,
-                                    decoration: InputDecoration(
-                                      labelText: l10n.otpCodeLabel,
-                                      counterText: '',
-                                      prefixIcon: const OrixoIcon(
-                                        Icons.lock_clock_rounded,
-                                        color: OrixoColors.voltLime,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ] else ...[
-                                if (_isRegisterMode) ...[
-                                  TextField(
-                                    controller: _usernameCtrl,
-                                    decoration: InputDecoration(
-                                      labelText: l10n.usernameLabel,
-                                      prefixIcon: const OrixoIcon(
-                                        Icons.person_outline_rounded,
-                                        color: OrixoColors.voltLime,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  TextField(
-                                    controller: _emailCtrl,
-                                    keyboardType: TextInputType.emailAddress,
-                                    decoration: InputDecoration(
-                                      labelText: l10n.emailLabel,
-                                      prefixIcon: const OrixoIcon(
-                                        Icons.alternate_email_rounded,
-                                        color: OrixoColors.voltLime,
+                                        focusedBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(18),
+                                          borderSide: const BorderSide(
+                                            color: OrixoColors.voltLime,
+                                            width: 1.4,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ] else ...[
+                                  const Text(
+                                    'کد تایید ۶ رقمی',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: OrixoColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
                                   TextField(
-                                    controller: _identifierCtrl,
-                                    decoration: InputDecoration(
-                                      labelText: l10n.identifierLabel,
-                                      prefixIcon: const OrixoIcon(
-                                        Icons.person_outline_rounded,
+                                    key: const Key('otp_input_field'),
+                                    controller: _otpCtrl,
+                                    focusNode: _otpFocus,
+                                    keyboardType: TextInputType.number,
+                                    textInputAction: TextInputAction.done,
+                                    textDirection: TextDirection.ltr,
+                                    maxLength: 6,
+                                    style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 8,
+                                      color: OrixoColors.textPrimary,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                    onSubmitted: (_) => _verifyOtp(),
+                                    decoration: const InputDecoration(
+                                      hintText: '• • • • • •',
+                                      counterText: '',
+                                      prefixIcon: OrixoIcon(
+                                        Icons.lock_outline_rounded,
                                         color: OrixoColors.voltLime,
+                                        size: 20,
                                       ),
                                     ),
                                   ),
                                 ],
-                                const SizedBox(height: 12),
-                                TextField(
-                                  controller: _passwordCtrl,
-                                  obscureText: true,
-                                  decoration: InputDecoration(
-                                    labelText: l10n.passwordLabel,
-                                    prefixIcon: const OrixoIcon(
-                                      Icons.key_rounded,
-                                      color: OrixoColors.voltLime,
-                                    ),
-                                  ),
-                                ),
-                              ],
 
-                              if (_errorText != null) ...[
-                                const SizedBox(height: 12),
-                                Text(
-                                  _errorText!,
-                                  style: const TextStyle(
-                                    color: Color(0xFFFF6B6B),
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-
-                              const SizedBox(height: 20),
-                              TactileVoltButton(
-                                onPressed: _loading
-                                    ? null
-                                    : () {
-                                        if (isFa) {
-                                          if (_otpSent) {
-                                            _verifyOtp();
-                                          } else {
-                                            _sendOtp();
-                                          }
-                                        } else {
-                                          _submitEnglishAuth();
-                                        }
-                                      },
-                                child: _loading
-                                    ? const SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.5,
-                                          color: OrixoColors.textOnVolt,
-                                        ),
-                                      )
-                                    : Text(
-                                        isFa
-                                            ? (_otpSent
-                                                ? l10n.verifyOtpBtn
-                                                : l10n.sendOtpBtn)
-                                            : (_isRegisterMode
-                                                ? l10n.registerBtn
-                                                : l10n.loginBtn),
-                                      ),
-                              ),
-
-                              if (!isFa) ...[
-                                const SizedBox(height: 14),
-                                TextButton(
-                                  onPressed: () {
-                                    setState(() {
-                                      _isRegisterMode = !_isRegisterMode;
-                                      _errorText = null;
-                                    });
-                                  },
-                                  child: Text(
-                                    _isRegisterMode
-                                        ? l10n.switchToLogin
-                                        : l10n.switchToRegister,
+                                if (!focusOnlyMode && _errorText != null) ...[
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _errorText!,
                                     style: const TextStyle(
-                                      color: OrixoColors.voltLime,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13,
+                                      color: Color(0xFFFF6B6B),
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                ),
+                                ],
+
+                                if (!focusOnlyMode) ...[
+                                  const SizedBox(height: 20),
+                                  TactileVoltButton(
+                                    key: Key(_otpSent ? 'verify_otp_btn' : 'send_otp_btn'),
+                                    onPressed: _loading
+                                        ? null
+                                        : (_otpSent ? _verifyOtp : _sendOtp),
+                                    child: _loading
+                                        ? const SizedBox(
+                                            width: 22,
+                                            height: 22,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.5,
+                                              color: OrixoColors.textOnVolt,
+                                            ),
+                                          )
+                                        : Text(
+                                            _otpSent
+                                                ? 'تایید و ورود'
+                                                : 'دریافت کد تایید',
+                                          ),
+                                  ),
+                                  if (_otpSent) ...[
+                                    const SizedBox(height: 12),
+                                    TextButton(
+                                      onPressed: _loading ? null : _sendOtp,
+                                      child: const Text(
+                                        'ارسال مجدد کد تایید',
+                                        style: TextStyle(
+                                          color: OrixoColors.voltLime,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Top Floating Simulated SMS Banner (User types code manually!)
+                if (_otpSent && _mockSmsCode != null)
+                  Positioned(
+                    top: 12,
+                    left: 16,
+                    right: 16,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: Container(
+                          key: const Key('mock_otp_top_banner'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(22),
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [Color(0xFF1D2614), Color(0xFF0E130A)],
+                            ),
+                            border: Border.all(
+                              color: OrixoColors.voltLime,
+                              width: 1.4,
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0xCC000000),
+                                blurRadius: 24,
+                                offset: Offset(0, 10),
+                              ),
+                              BoxShadow(
+                                color: Color(0x33C2FF0A),
+                                blurRadius: 16,
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  color: const Color(0x26C2FF0A),
+                                ),
+                                child: const Center(
+                                  child: OrixoIcon(
+                                    Icons.sms_rounded,
+                                    color: OrixoColors.voltLime,
+                                    size: 22,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'پیامک آزمایشی اوریکسوفیت',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: OrixoColors.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Row(
+                                      children: [
+                                        const Text(
+                                          'کد تایید شما: ',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: OrixoColors.textMuted,
+                                          ),
+                                        ),
+                                        Text(
+                                          _mockSmsCode!,
+                                          textDirection: TextDirection.ltr,
+                                          style: const TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w900,
+                                            letterSpacing: 3,
+                                            color: OrixoColors.voltLime,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                      ],
-                    );
-                  },
-                ),
-              ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

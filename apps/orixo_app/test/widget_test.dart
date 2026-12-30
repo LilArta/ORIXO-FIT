@@ -31,34 +31,7 @@ void main() {
     expect(backArrow.pointsLeftFor(TextDirection.ltr), isTrue);
   });
 
-  testWidgets('First launch shows bilingual Language Picker with LTR-locked OrixoIcon',
-      (tester) async {
-    final controller = OrixoAppController();
-    await controller.init();
-
-    await tester.pumpWidget(OrixoFitApp(controller: controller));
-    await tester.pumpAndSettle();
-
-    expect(find.text('ORIXO-FIT'), findsOneWidget);
-    expect(find.text('فارسی (ایران)'), findsOneWidget);
-    expect(find.text('English (Global)'), findsOneWidget);
-
-    // Verify OrixoIcon strictly enforces TextDirection.ltr even in Persian RTL mode
-    final iconDirectionality = tester.widget<Directionality>(
-      find.descendant(
-        of: find.byType(OrixoIcon).first,
-        matching: find.byType(Directionality),
-      ),
-    );
-    expect(iconDirectionality.textDirection, TextDirection.ltr);
-
-    // Switch to English and confirm live update
-    await tester.tap(find.text('English (Global)'));
-    await tester.pumpAndSettle();
-    expect(find.text('Choose Your Language'), findsOneWidget);
-  });
-
-  testWidgets('Intro carousel Next and Back navigate all 3 slides into Auth screen',
+  testWidgets('App opens directly on Persian 3-slide Intro -> focused Phone Login -> top mock OTP',
       (tester) async {
     final controller = OrixoAppController();
     addTearDown(controller.dispose);
@@ -67,30 +40,57 @@ void main() {
     await tester.pumpWidget(OrixoFitApp(controller: controller));
     await tester.pumpAndSettle();
 
-    // Tap Continue (ادامه) -> Intro Slide 1
-    await tester.tap(find.text('ادامه'));
-    await tester.pumpAndSettle();
-    expect(find.text('360° 3D ENGINE'), findsOneWidget);
+    // Launches directly into Slide 1 (no Language Picker, no top cache/gender pills)
+    expect(find.text('تمرین حرفه‌ای، بدون محدودیت'), findsOneWidget);
+    expect(find.text('English (Global)'), findsNothing);
 
-    // Tap Next -> Slide 2
+    // Slide 1 -> Slide 2
     await tester.tap(find.byKey(const Key('intro_next_btn')));
     await tester.pumpAndSettle();
-    expect(find.text('ROM 92° · CAMERA AI'), findsOneWidget);
+    expect(find.text('محاسبه دقیق، حتی برای غذاهای ایرانی'), findsOneWidget);
 
-    // Tap Back -> returns to Slide 1 (NOT Language Picker)
+    // Slide 2 -> Slide 3
+    await tester.tap(find.byKey(const Key('intro_next_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('هر تمرین یک مرحله بالاتر'), findsOneWidget);
+    expect(find.text('XP 2,450'), findsOneWidget);
+
+    // Back from Slide 3 -> Slide 2
     await tester.tap(find.byKey(const Key('intro_back_btn')));
     await tester.pumpAndSettle();
-    expect(find.text('360° 3D ENGINE'), findsOneWidget);
+    expect(find.text('محاسبه دقیق، حتی برای غذاهای ایرانی'), findsOneWidget);
 
-    // Advance Slide 1 -> Slide 2 -> Slide 3 -> Auth
+    // Forward to Slide 3 -> Start -> Phone Login
     await tester.tap(find.byKey(const Key('intro_next_btn')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('intro_next_btn')));
     await tester.pumpAndSettle();
-    expect(find.text('HUNTER RANK E → S'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('intro_next_btn')));
+    // Phone login starts empty with no English toggle
+    expect(find.text('ورود با شماره موبایل'), findsOneWidget);
+    expect(find.text('English'), findsNothing);
+    final phoneField = tester.widget<TextField>(find.byKey(const Key('phone_input_field')));
+    expect(phoneField.controller?.text, isEmpty);
+
+    // Tapping phone field enters distraction-free focus mode (hides title & button)
+    await tester.tap(find.byKey(const Key('phone_input_field')));
+    await tester.pumpAndSettle();
+    expect(find.text('ورود با شماره موبایل'), findsNothing);
+    expect(find.byKey(const Key('send_otp_btn')), findsNothing);
+    expect(find.text('شماره موبایل'), findsOneWidget);
+
+    // Enter mobile number and submit keyboard Done -> returns to main login screen
+    await tester.enterText(find.byKey(const Key('phone_input_field')), '09121112233');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.text('ورود با شماره موبایل'), findsOneWidget);
+    expect(find.byKey(const Key('send_otp_btn')), findsOneWidget);
+
+    // Tap "دریافت کد تایید" -> shows top floating mock SMS banner & empty OTP input
+    await tester.tap(find.byKey(const Key('send_otp_btn')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('mock_otp_top_banner')), findsOneWidget);
+    final otpField = tester.widget<TextField>(find.byKey(const Key('otp_input_field')));
+    expect(otpField.controller?.text, isEmpty);
   });
 }

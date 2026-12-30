@@ -51,11 +51,15 @@ class OrixoApiClient {
           devOtpPreview: data['dev_otp_preview']?.toString(),
         );
       }
-      throw OrixoApiException(_extractError(resp.body));
+      final backendErr = _tryExtractBackendError(resp.body);
+      if (backendErr != null) {
+        throw OrixoApiException(backendErr);
+      }
+      throw const FormatException('Static host or offline backend');
     } on OrixoApiException {
       rethrow;
     } catch (_) {
-      // Offline/preview fallback so FA Mock-OTP can be tested without a live DB
+      // Offline/preview fallback so FA Mock-OTP works on static PWA hosts (GitHub Pages)
       final code = (100000 + Random.secure().nextInt(900000)).toString();
       _lastLocalOtp = code;
       return OtpDispatchResult(
@@ -87,7 +91,11 @@ class OrixoApiClient {
           user: OrixoUser.fromJson(data['user'] as Map<String, dynamic>),
         );
       }
-      throw OrixoApiException(_extractError(resp.body));
+      final backendErr = _tryExtractBackendError(resp.body);
+      if (backendErr != null) {
+        throw OrixoApiException(backendErr);
+      }
+      throw const FormatException('Static host or offline backend');
     } on OrixoApiException {
       rethrow;
     } catch (_) {
@@ -259,13 +267,22 @@ class OrixoApiClient {
     }
   }
 
-  String _extractError(String body) {
+  String? _tryExtractBackendError(String body) {
     try {
-      final map = jsonDecode(body) as Map<String, dynamic>;
-      final err = map['error'] as Map<String, dynamic>?;
-      return err?['message']?.toString() ?? 'Request failed';
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) {
+        final err = decoded['error'];
+        if (err is Map<String, dynamic> && err['message'] != null) {
+          return err['message'].toString();
+        }
+      }
+      return null;
     } catch (_) {
-      return 'Request failed';
+      return null;
     }
+  }
+
+  String _extractError(String body) {
+    return _tryExtractBackendError(body) ?? 'Request failed';
   }
 }

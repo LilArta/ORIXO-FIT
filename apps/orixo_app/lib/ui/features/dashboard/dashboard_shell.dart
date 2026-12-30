@@ -20,36 +20,35 @@ class _DashboardShellState extends State<DashboardShell> {
 
   void _openSwapSheet(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final isFa = widget.controller.isPersian;
 
     final reasons = [
       (
         l10n.jointWrist,
-        isFa ? 'پرس سینه دستگاه (بدون فشار روی مچ)' : 'Chest Press Machine (Neutral Wrist)',
+        'پرس سینه دستگاه (بدون فشار روی مچ)',
       ),
       (
         l10n.jointArm,
-        isFa ? 'پرس دمبل دست خنثی (فشار کم روی آرنج)' : 'Neutral-Grip Dumbbell Press',
+        'پرس دمبل دست خنثی (فشار کم روی آرنج)',
       ),
       (
         l10n.jointShoulder,
-        isFa ? 'فلای دستگاه نشسته (ایمن برای شانه)' : 'Seated Pec Deck Fly',
+        'فلای دستگاه نشسته (ایمن برای شانه)',
       ),
       (
         l10n.jointKnee,
-        isFa ? 'اسکوات تا صندلی (Box Squat ایمن)' : 'Bodyweight Box Squat (Zero Impact)',
+        'اسکوات تا صندلی (Box Squat ایمن)',
       ),
       (
         l10n.jointBack,
-        isFa ? 'پلانک دست صاف (حمایت از کمر)' : 'Hand Plank (Lumbar Safe)',
+        'پلانک دست صاف (حمایت از کمر)',
       ),
       (
         l10n.swapReasonTooHard,
-        isFa ? 'شنا با زانو روی زمین (Knee Push-Ups)' : 'Bodyweight Knee Push-Ups (Tier 2)',
+        'شنا با زانو روی زمین (Knee Push-Ups)',
       ),
       (
         l10n.swapReasonNoEquip,
-        isFa ? 'شنا شیب‌دار (بدون نیاز به دستگاه)' : 'Incline Push-Up (Zero Equipment)',
+        'شنا شیب‌دار (بدون نیاز به دستگاه)',
       ),
     ];
 
@@ -127,14 +126,13 @@ class _DashboardShellState extends State<DashboardShell> {
       listenable: widget.controller,
       builder: (context, _) {
         final user = widget.controller.user;
-        final isFa = widget.controller.isPersian;
         final defaultPush = (user?.canDoStandardPushups ?? false)
-            ? (isFa ? 'شنای سوئدی استاندارد (Push-Up)' : 'Standard Push-Up')
-            : (isFa ? 'شنا شیب‌دار / زانو (سطح ایمن)' : 'Incline / Knee Push-Up');
+            ? 'شنای سوئدی استاندارد (Push-Up)'
+            : 'شنا شیب‌دار / زانو (سطح ایمن)';
         final activePushName = _swappedPushExercise ?? defaultPush;
         final activeCardioName = (user?.canDoJumping ?? true)
-            ? (isFa ? 'برپی (Burpees)' : 'Burpees')
-            : (isFa ? 'اسکوات تا صندلی (بدون پرش)' : 'Box Squat (Low Impact)');
+            ? 'برپی (Burpees)'
+            : 'اسکوات تا صندلی (بدون پرش)';
 
         Widget body;
         if (_tabIndex == 0) {
@@ -170,7 +168,7 @@ class _DashboardShellState extends State<DashboardShell> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            l10n.dashboardGreeting(user?.effectiveName ?? 'Hunter'),
+                            l10n.dashboardGreeting(user?.effectiveName ?? 'شکارچی'),
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w900,
@@ -199,20 +197,6 @@ class _DashboardShellState extends State<DashboardShell> {
                         ],
                       ),
                     ],
-                  ),
-                  TactilePillButton(
-                    height: 38,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    onPressed: () =>
-                        widget.controller.setLanguage(isFa ? 'en' : 'fa'),
-                    child: Text(
-                      isFa ? 'EN' : 'FA',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: OrixoColors.voltLime,
-                        fontSize: 12,
-                      ),
-                    ),
                   ),
                 ],
               ),
@@ -341,9 +325,9 @@ class _DashboardShellState extends State<DashboardShell> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          isFa ? 'آمادگی هفته (پیش‌نمایش فاز ۱)' : 'Weekly Volume (Phase 1 Ready)',
-                          style: const TextStyle(
+                        const Text(
+                          'آمادگی هفته (پیش‌نمایش فاز ۱)',
+                          style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w800,
                             color: OrixoColors.textSecondary,
@@ -436,32 +420,6 @@ class _DashboardShellState extends State<DashboardShell> {
                         if (user?.bmi != null)
                           _StatChip(label: l10n.bmiReadout(user!.bmi!.toStringAsFixed(1))),
                       ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              TactileCarbonCard(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      l10n.languageSettingLabel,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    TactilePillButton(
-                      height: 38,
-                      selected: true,
-                      onPressed: () =>
-                          widget.controller.setLanguage(isFa ? 'en' : 'fa'),
-                      child: Text(
-                        isFa ? 'فارسی → English' : 'English → فارسی',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: OrixoColors.voltLime,
-                        ),
-                      ),
                     ),
                   ],
                 ),

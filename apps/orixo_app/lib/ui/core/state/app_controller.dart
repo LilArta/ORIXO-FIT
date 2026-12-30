@@ -46,12 +46,10 @@ class OrixoAppController extends ChangeNotifier {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    final savedLang = prefs.getString('orixo_lang');
-    if (savedLang == 'fa' || savedLang == 'en') {
-      _locale = Locale(savedLang!);
-      localeNotifier.value = _locale;
-      _languageChosen = true;
-    }
+    _locale = const Locale('fa');
+    localeNotifier.value = _locale;
+    _languageChosen = true;
+    await prefs.setString('orixo_lang', 'fa');
     _introSeen = prefs.getBool('orixo_intro_seen') ?? false;
     _selectedGender = prefs.getString('orixo_gender') ?? 'male';
     _silentCachePercent = prefs.getInt('orixo_cache_pct_$_selectedGender') ?? 0;
@@ -74,16 +72,16 @@ class OrixoAppController extends ChangeNotifier {
   }
 
   Future<void> setLanguage(String langCode, {bool markChosen = true}) async {
-    _locale = Locale(langCode);
+    _locale = const Locale('fa');
     localeNotifier.value = _locale;
-    if (markChosen) _languageChosen = true;
+    _languageChosen = true;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('orixo_lang', langCode);
+    await prefs.setString('orixo_lang', 'fa');
     if (_session != null) {
       _session = AuthSession(
         accessToken: _session!.accessToken,
         refreshToken: _session!.refreshToken,
-        user: _session!.user.copyWith(preferredLanguage: langCode),
+        user: _session!.user.copyWith(preferredLanguage: 'fa'),
       );
       await prefs.setString('orixo_user_json', jsonEncode(_session!.user.toJson()));
     }

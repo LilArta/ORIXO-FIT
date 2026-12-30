@@ -39,29 +39,17 @@ class _OrixoFitAppState extends State<OrixoFitApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<Locale>(
-      valueListenable: widget.controller.localeNotifier,
-      builder: (context, locale, _) {
-        return MaterialApp.router(
-          debugShowCheckedModeBanner: false,
-          title: 'ORIXO-FIT',
-          locale: locale,
-          supportedLocales: const [
-            Locale('fa'),
-            Locale('en'),
-          ],
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            ...GlobalMaterialLocalizations.delegates,
-          ],
-          theme: _theme,
-          routerConfig: _router,
-          builder: (context, child) => OrixoLocaleTransition(
-            localeCode: locale.languageCode,
-            child: child ?? const SizedBox.shrink(),
-          ),
-        );
-      },
+    return MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      title: 'ORIXO-FIT',
+      locale: const Locale('fa'),
+      supportedLocales: const [Locale('fa')],
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      theme: _theme,
+      routerConfig: _router,
     );
   }
 }
