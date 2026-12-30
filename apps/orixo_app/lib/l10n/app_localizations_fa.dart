@@ -166,8 +166,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get capabilitiesHeading => 'توانمندی‌های شما (بدون محدودیت اجباری)';
 
   @override
-  String get canJumpQuestion =>
-      'حرکات پرشی سبک (مثل برپی) را می‌توانید انجام دهید؟';
+  String get canJumpQuestion => 'حرکات پرشی سبک را می‌توانید انجام دهید؟';
 
   @override
   String get canPushupQuestion => 'می‌توانید ۵ شنای استاندارد روی زمین بزنید؟';

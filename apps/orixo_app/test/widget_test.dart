@@ -61,8 +61,11 @@ void main() {
     await tester.tap(find.byKey(const Key('intro_next_btn')));
     await tester.pumpAndSettle();
 
-    // Auth screen: verify circular back button (46x46) & empty phone input
-    expect(find.text('ورود با شماره موبایل'), findsOneWidget);
+    // Auth screen: verify circular back button (46x46), English ORIXO-FIT greeting & floating pills
+    expect(find.text('خوش اومدی به'), findsOneWidget);
+    expect(find.text('ORIXO-FIT'), findsOneWidget);
+    expect(find.text('تمرین هوشمند 3D'), findsOneWidget);
+    expect(find.text('چالش و ارتقای سطح'), findsOneWidget);
     final backSize = tester.getSize(find.byKey(const Key('auth_back_btn')));
     expect(backSize.width, 46.0);
     expect(backSize.height, 46.0);
@@ -71,29 +74,34 @@ void main() {
         tester.widget<TextField>(find.byKey(const Key('phone_input_field')));
     expect(phoneField.controller?.text, isEmpty);
 
-    // Tapping phone field enters smooth distraction-free focus mode
+    // Tapping phone field enters smooth distraction-free focus mode while floating pills STAY VISIBLE!
     await tester.tap(find.byKey(const Key('phone_input_field')));
     await tester.pumpAndSettle();
-    expect(find.text('ورود با شماره موبایل'), findsNothing);
+    expect(find.text('ORIXO-FIT'), findsNothing);
     expect(find.byKey(const Key('send_otp_btn')), findsNothing);
     expect(find.text('شماره موبایل'), findsOneWidget);
+    expect(find.text('تمرین هوشمند 3D'), findsOneWidget);
 
     // Enter mobile number and submit Done -> returns smoothly to full login view
     await tester.enterText(
         find.byKey(const Key('phone_input_field')), '09121112233');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.text('ورود با شماره موبایل'), findsOneWidget);
+    expect(find.text('ORIXO-FIT'), findsOneWidget);
     expect(find.byKey(const Key('send_otp_btn')), findsOneWidget);
 
-    // Request OTP -> shows top floating 5-digit mock SMS banner & enforces 2-min resend cooldown
+    // Request OTP -> switches cleanly to Stage 2 (Dot-Matrix + Shield Radar + Edit Pencil, NO torso pills!)
     await tester.tap(find.byKey(const Key('send_otp_btn')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('mock_otp_top_banner')), findsOneWidget);
+    expect(find.text('تایید هویت سریع'), findsOneWidget);
+    expect(find.text('کد ۵ رقمی پیامک‌شده را وارد کنید'), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit_phone_pencil_icon')), findsOneWidget);
+    expect(find.text('تمرین هوشمند 3D'), findsNothing);
 
     final resendBtn =
         tester.widget<TextButton>(find.byKey(const Key('resend_otp_btn')));
-    expect(resendBtn.onPressed, isNull); // Disabled during 2-minute anti-spam cooldown
+    expect(resendBtn.onPressed, isNotNull);
 
     // Extract the 5-digit preview code from the top SMS banner
     final bannerTexts = tester
@@ -116,9 +124,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // Profile Setup screen checks:
-    // 1) Light jumping question is completely removed
+    // 1) Light jumping question is visible WITHOUT parenthetical "(مثل برپی)"
     expect(find.text('ساخت پروفایل ورزشی شما'), findsOneWidget);
-    expect(find.textContaining('حرکات پرشی سبک'), findsNothing);
+    expect(find.text('حرکات پرشی سبک را می‌توانید انجام دهید؟'), findsOneWidget);
+    expect(find.textContaining('مثل برپی'), findsNothing);
 
     // 2) Tapping display name enters distraction-free focus mode & Done exits it
     await tester.tap(find.byKey(const Key('profile_name_field')));
@@ -147,5 +156,122 @@ void main() {
     await tester.tap(find.byKey(const Key('navbar_center_fab')));
     await tester.pumpAndSettle();
     expect(find.text('اقدام سریع'), findsOneWidget);
+
+    // Close sheet, logout, and re-login with the SAME phone -> skips profile-setup directly to dashboard!
+    Navigator.of(tester.element(find.text('اقدام سریع'))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('nav_tab_profile')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('خروج از حساب'));
+    await tester.pumpAndSettle();
+    expect(find.text('ORIXO-FIT'), findsOneWidget);
+
+    await tester.enterText(
+        find.byKey(const Key('phone_input_field')), '09121112233');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('send_otp_btn')));
+    await tester.pumpAndSettle();
+
+    final bannerTexts2 = tester
+        .widgetList<Text>(find.descendant(
+          of: find.byKey(const Key('mock_otp_top_banner')),
+          matching: find.byType(Text),
+        ))
+        .map((t) => t.data ?? '')
+        .toList();
+    final secondCode =
+        bannerTexts2.firstWhere((s) => RegExp(r'^\d{5}$').hasMatch(s));
+    await tester.enterText(
+        find.byKey(const Key('otp_input_field')), secondCode);
+    await tester.pump(const Duration(milliseconds: 1300));
+    await tester.pump(const Duration(milliseconds: 1100));
+    await tester.pumpAndSettle();
+
+    // Lands straight on Dashboard with saved name 'آرتا' (never asks for Profile Setup again!)
+    expect(find.text('ساخت پروفایل ورزشی شما'), findsNothing);
+    expect(find.text('سلام آرتا'), findsOneWidget);
+
+    // Live Admin Reset Profile Form -> instantly redirects to Profile Setup with previous name pre-filled!
+    await controller.adminResetUserOnboarding('09121112233');
+    await tester.pumpAndSettle();
+    expect(find.text('ساخت پروفایل ورزشی شما'), findsOneWidget);
+    final prefilledName = tester
+        .widget<TextField>(find.byKey(const Key('profile_name_field')))
+        .controller
+        ?.text;
+    expect(prefilledName, 'آرتا');
+
+    // Save edited profile -> back to Dashboard
+    final submitAgainBtn = find.byKey(const Key('profile_submit_btn'));
+    await tester.ensureVisible(submitAgainBtn);
+    await tester.tap(submitAgainBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('سلام آرتا'), findsOneWidget);
+
+    // Live Admin Suspend -> instantly blocks entire website on /suspended!
+    await controller.adminToggleBanUser('09121112233');
+    await tester.pumpAndSettle();
+    expect(find.text('دسترسی شما مسدود شده است'), findsOneWidget);
+
+    // Live Admin Unsuspend -> instantly unlocks back to Dashboard!
+    await controller.adminToggleBanUser('09121112233');
+    await tester.pumpAndSettle();
+    expect(find.text('سلام آرتا'), findsOneWidget);
+
+    // Regular user Profile tab must NOT have admin delete-account button
+    await tester.tap(find.byKey(const Key('nav_tab_profile')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('delete_account_btn')), findsNothing);
+
+    // Open dedicated Owner Admin Panel via secret long-press on OX badge in Home tab
+    await tester.tap(find.byKey(const Key('nav_tab_home')));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.byKey(const Key('owner_admin_secret_trigger')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('پنل مدیریت اوریکسوفیت'), findsOneWidget);
+
+    // Switch to Users tab and delete the test user from Owner Admin Panel
+    await tester.tap(find.byKey(const Key('admin_tab_users')));
+    await tester.pumpAndSettle();
+    expect(find.text('مدیریت کاربران و دسترسی‌ها'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('admin_user_menu_09121112233')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('admin_delete_user_09121112233')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('admin_confirm_delete_btn')));
+    await tester.pumpAndSettle();
+
+    // Exit Admin Panel -> since active user was deleted, lands on Auth screen
+    await tester.tap(find.byKey(const Key('admin_exit_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('ORIXO-FIT'), findsOneWidget);
+
+    // Re-login with deleted phone -> treated as brand-new user -> opens Profile Setup!
+    await tester.enterText(
+        find.byKey(const Key('phone_input_field')), '09121112233');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('send_otp_btn')));
+    await tester.pumpAndSettle();
+
+    final bannerTexts3 = tester
+        .widgetList<Text>(find.descendant(
+          of: find.byKey(const Key('mock_otp_top_banner')),
+          matching: find.byType(Text),
+        ))
+        .map((t) => t.data ?? '')
+        .toList();
+    final thirdCode =
+        bannerTexts3.firstWhere((s) => RegExp(r'^\d{5}$').hasMatch(s));
+    await tester.enterText(
+        find.byKey(const Key('otp_input_field')), thirdCode);
+    await tester.pump(const Duration(milliseconds: 1300));
+    await tester.pump(const Duration(milliseconds: 1100));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ساخت پروفایل ورزشی شما'), findsOneWidget);
   });
 }

@@ -208,7 +208,9 @@ class _OrixoAnimatedOtpBoxState extends State<OrixoAnimatedOtpBox>
                   label: 'کد تایید ۵ رقمی',
                   focused: _focused,
                   error: widget.phase == OtpVisualPhase.error,
-                  padding: const EdgeInsets.fromLTRB(12, 20, 12, 16),
+                  backgroundColor: const Color(0xFF080A07),
+                  labelBackgroundColor: const Color(0xFF0D100B),
+                  padding: const EdgeInsets.fromLTRB(10, 20, 10, 16),
                   child: Directionality(
                     textDirection: TextDirection.ltr,
                     child: LayoutBuilder(
@@ -216,40 +218,45 @@ class _OrixoAnimatedOtpBoxState extends State<OrixoAnimatedOtpBox>
                         final digits = _digits();
                         final activeIndex = widget.controller.text.length
                             .clamp(0, widget.length - 1);
-                        final tileGap = 8.0;
-                        final maxTileW = ((constraints.maxWidth -
-                                    tileGap * (widget.length - 1)) /
+                        const tileGap = 7.0;
+                        final rawTileW = ((constraints.maxWidth -
+                                    tileGap * (widget.length - 1) -
+                                    2.0) /
                                 widget.length)
-                            .clamp(40.0, 56.0);
-                        final tileH = (maxTileW * 1.1).clamp(48.0, 58.0);
+                            .floorToDouble();
+                        final tileW = rawTileW.clamp(30.0, 54.0);
+                        final tileH = (tileW * 1.12).clamp(44.0, 58.0);
 
-                        return Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: List.generate(widget.length, (i) {
-                            final ch = digits[i];
-                            final isCurrent = _focused &&
-                                (i == activeIndex) &&
-                                (widget.controller.text.length < widget.length ||
-                                    i == widget.length - 1);
-                            final isFilled = ch.isNotEmpty;
+                        return FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(widget.length, (i) {
+                              final ch = digits[i];
+                              final isCurrent = _focused &&
+                                  (i == activeIndex) &&
+                                  (widget.controller.text.length <
+                                          widget.length ||
+                                      i == widget.length - 1);
+                              final isFilled = ch.isNotEmpty;
 
-                            return Padding(
-                              padding: EdgeInsets.only(
-                                right: i < widget.length - 1 ? tileGap : 0,
-                              ),
-                              child: _OtpDigitTile(
-                                width: maxTileW,
-                                height: tileH,
-                                digit: ch,
-                                isActive: isCurrent,
-                                isFilled: isFilled,
-                                isError: widget.phase == OtpVisualPhase.error,
-                                showCursor: isCurrent &&
-                                    !isFilled &&
-                                    _cursorVisible,
-                              ),
-                            );
-                          }),
+                              return Padding(
+                                padding: EdgeInsets.only(
+                                  right: i < widget.length - 1 ? tileGap : 0,
+                                ),
+                                child: _OtpDigitTile(
+                                  width: tileW,
+                                  height: tileH,
+                                  digit: ch,
+                                  isActive: isCurrent,
+                                  isFilled: isFilled,
+                                  isError: widget.phase == OtpVisualPhase.error,
+                                  showCursor:
+                                      isCurrent && !isFilled && _cursorVisible,
+                                ),
+                              );
+                            }),
+                          ),
                         );
                       },
                     ),

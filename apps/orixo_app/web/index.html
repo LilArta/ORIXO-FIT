@@ -106,6 +106,61 @@
         if (idx !== -1) listeners.splice(idx, 1);
       };
 
+      // Cross-window localStorage live sync (Admin Console <-> App Preview)
+      var storageListeners = [];
+      window.__orixoAddStorageSyncListener = function (cb) {
+        storageListeners.push(cb);
+      };
+      window.__orixoRemoveStorageSyncListener = function (cb) {
+        var idx = storageListeners.indexOf(cb);
+        if (idx !== -1) storageListeners.splice(idx, 1);
+      };
+      window.addEventListener('storage', function () {
+        for (var i = 0; i < storageListeners.length; i++) {
+          try { storageListeners[i](); } catch (e) {}
+        }
+      });
+
+      // Gyroscope / DeviceOrientation tilt stream for subtle 3D parallax on mobile PWA
+      var gyroListeners = [];
+      var gyroPermissionRequested = false;
+
+      window.__orixoAddGyroListener = function (cb) {
+        gyroListeners.push(cb);
+      };
+      window.__orixoRemoveGyroListener = function (cb) {
+        var idx = gyroListeners.indexOf(cb);
+        if (idx !== -1) gyroListeners.splice(idx, 1);
+      };
+
+      function handleOrientation(e) {
+        if (e.gamma == null || e.beta == null || gyroListeners.length === 0) return;
+        var nx = Math.max(-1, Math.min(1, e.gamma / 32));
+        var ny = Math.max(-1, Math.min(1, (e.beta - 45) / 35));
+        for (var i = 0; i < gyroListeners.length; i++) {
+          try { gyroListeners[i](nx, ny); } catch (err) {}
+        }
+      }
+
+      if (window.DeviceOrientationEvent) {
+        if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+          window.addEventListener('touchend', function reqOnce() {
+            if (gyroPermissionRequested) return;
+            gyroPermissionRequested = true;
+            window.removeEventListener('touchend', reqOnce);
+            window.DeviceOrientationEvent.requestPermission()
+              .then(function (state) {
+                if (state === 'granted') {
+                  window.addEventListener('deviceorientation', handleOrientation);
+                }
+              })
+              .catch(function () {});
+          }, { passive: true });
+        } else {
+          window.addEventListener('deviceorientation', handleOrientation);
+        }
+      }
+
       if (window.visualViewport) {
         window.visualViewport.addEventListener('resize', function () {
           var h = window.visualViewport.height;

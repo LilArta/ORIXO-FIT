@@ -261,21 +261,26 @@ class _DashboardShellState extends State<DashboardShell> {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: OrixoColors.carbonTop,
-                          border: Border.all(color: OrixoColors.voltLime, width: 2),
-                        ),
-                        child: const Center(
-                          child: Text(
-                            'OX',
-                            textDirection: TextDirection.ltr,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              color: OrixoColors.voltLime,
+                      GestureDetector(
+                        key: const Key('owner_admin_secret_trigger'),
+                        onLongPress: () => context.go('/admin'),
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: OrixoColors.carbonTop,
+                            border: Border.all(
+                                color: OrixoColors.voltLime, width: 2),
+                          ),
+                          child: const Center(
+                            child: Text(
+                              'OX',
+                              textDirection: TextDirection.ltr,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                color: OrixoColors.voltLime,
+                              ),
                             ),
                           ),
                         ),

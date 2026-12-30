@@ -1,5 +1,5 @@
 use axum::{Json, extract::State};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{
     AppState,
@@ -138,4 +138,38 @@ pub async fn update_language(
         .await?;
 
     Ok(Json(user))
+}
+
+/// Permanently deletes the authenticated user's account and associated OTP/session records.
+pub async fn delete_me(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> Result<Json<Value>, AppError> {
+    let mut tx = state.pool.begin().await?;
+
+    let phone_opt: Option<Option<String>> =
+        sqlx::query_scalar("SELECT phone_e164 FROM users WHERE id = $1")
+            .bind(auth.user_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+
+    let Some(phone_e164) = phone_opt else {
+        return Err(AppError::NotFound("User not found".to_string()));
+    };
+
+    if let Some(phone) = phone_e164 {
+        sqlx::query("DELETE FROM otp_codes WHERE phone_e164 = $1")
+            .bind(phone)
+            .execute(&mut *tx)
+            .await?;
+    }
+
+    sqlx::query("DELETE FROM users WHERE id = $1")
+        .bind(auth.user_id)
+        .execute(&mut *tx)
+        .await?;
+
+    tx.commit().await?;
+
+    Ok(Json(json!({ "deleted": true })))
 }

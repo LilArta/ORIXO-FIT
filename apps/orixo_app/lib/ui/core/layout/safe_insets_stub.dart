@@ -21,3 +21,13 @@ WebSafeInsetsData readPlatformWebSafeInsets() => const WebSafeInsetsData();
 VoidCallback registerPlatformKeyboardCloseListener(VoidCallback onClosed) {
   return () {};
 }
+
+VoidCallback registerPlatformStorageSyncListener(VoidCallback onChanged) {
+  return () {};
+}
+
+VoidCallback registerPlatformGyroListener(
+  void Function(double x, double y) onTilt,
+) {
+  return () {};
+}

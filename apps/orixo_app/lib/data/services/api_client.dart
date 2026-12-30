@@ -31,6 +31,8 @@ class OrixoApiClient {
   final Map<String, DateTime> _localCooldownUntil = {};
 
   static const int otpCooldownSeconds = 120;
+  // Disabled during local/preview testing so repeated login/logout works immediately.
+  static const bool enforceLocalCooldown = false;
 
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
 
@@ -71,15 +73,18 @@ class OrixoApiClient {
     } on OrixoApiException {
       rethrow;
     } catch (_) {
-      // Offline/preview fallback enforces the same 2-minute anti-spam cooldown & 5-digit OTP
+      // Offline/preview fallback (5-digit OTP; cooldown toggled via enforceLocalCooldown)
       final now = DateTime.now();
-      final until = _localCooldownUntil[phone];
-      if (until != null && until.isAfter(now)) {
-        final remaining = until.difference(now).inSeconds.clamp(1, otpCooldownSeconds);
-        throw OrixoApiException(
-          'برای دریافت مجدد کد تایید لطفاً $remaining ثانیه صبر کنید.',
-          retryAfterSeconds: remaining,
-        );
+      if (enforceLocalCooldown) {
+        final until = _localCooldownUntil[phone];
+        if (until != null && until.isAfter(now)) {
+          final remaining =
+              until.difference(now).inSeconds.clamp(1, otpCooldownSeconds);
+          throw OrixoApiException(
+            'برای دریافت مجدد کد تایید لطفاً $remaining ثانیه صبر کنید.',
+            retryAfterSeconds: remaining,
+          );
+        }
       }
       final code = (10000 + Random.secure().nextInt(90000)).toString();
       _lastLocalOtp = code;
@@ -288,6 +293,22 @@ class OrixoApiClient {
         jointSensitivities: jointSensitivities,
         onboardingCompleted: true,
       );
+    }
+  }
+
+  Future<void> deleteAccount({required String accessToken}) async {
+    try {
+      await _http
+          .delete(
+            _uri('/me'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $accessToken',
+            },
+          )
+          .timeout(const Duration(seconds: 4));
+    } catch (_) {
+      // Offline/static preview fallback succeeds locally
     }
   }
 

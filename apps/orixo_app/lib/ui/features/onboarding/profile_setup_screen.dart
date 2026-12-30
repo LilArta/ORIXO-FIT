@@ -34,6 +34,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
   double _heightCm = 178;
   double _weightKg = 82;
   String _fitnessLevel = 'beginner';
+  bool _canDoJumping = true;
   bool _canDoStandardPushups = false;
   final Set<String> _joints = {};
   bool _saving = false;
@@ -41,10 +42,22 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
   @override
   void initState() {
     super.initState();
-    _gender = widget.controller.selectedGender;
-    final existingName = widget.controller.user?.displayName;
-    if (existingName != null && existingName.isNotEmpty) {
-      _nameCtrl.text = existingName;
+    final existing = widget.controller.user;
+    _gender = existing?.gender ?? widget.controller.selectedGender;
+    if (existing?.displayName != null && existing!.displayName!.isNotEmpty) {
+      _nameCtrl.text = existing.displayName!;
+    }
+    if (existing?.heightCm != null) {
+      _heightCm = existing!.heightCm!.toDouble().clamp(135.0, 220.0);
+    }
+    if (existing?.weightKg != null) {
+      _weightKg = existing!.weightKg!.clamp(40.0, 180.0);
+    }
+    if (existing != null) {
+      _fitnessLevel = existing.fitnessLevel;
+      _canDoJumping = existing.canDoJumping;
+      _canDoStandardPushups = existing.canDoStandardPushups;
+      _joints.addAll(existing.jointSensitivities);
     }
     _nameFocus.addListener(_handleNameFocusChange);
   }
@@ -93,7 +106,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
         heightCm: _heightCm.round(),
         weightKg: double.parse(_weightKg.toStringAsFixed(1)),
         fitnessLevel: _fitnessLevel,
-        canDoJumping: true,
+        canDoJumping: _canDoJumping,
         canDoStandardPushups: _canDoStandardPushups,
         jointSensitivities: _joints.toList(),
       );
@@ -182,7 +195,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
 
                           // Display Name (focused distraction-free box) & Gender Selection
                           TactileCarbonCard(
-                            highlightBorder: focusOnlyMode,
+                            highlightBorder: false,
+                            showBorder: !focusOnlyMode,
                             padding: EdgeInsets.all(focusOnlyMode ? 18 : 16),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -436,18 +450,49 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
                                           fontSize: 13.5,
                                         ),
                                       ),
-                                      const SizedBox(height: 8),
-                                      SwitchListTile.adaptive(
-                                        contentPadding: EdgeInsets.zero,
-                                        activeThumbColor: OrixoColors.voltLime,
-                                        title: Text(
-                                          l10n.canPushupQuestion,
-                                          style: const TextStyle(fontSize: 13),
-                                        ),
-                                        value: _canDoStandardPushups,
-                                        onChanged: (v) => setState(
-                                            () => _canDoStandardPushups = v),
+                                      const SizedBox(height: 12),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              l10n.canJumpQuestion,
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                                height: 1.45,
+                                                color: OrixoColors.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          OrixoCapsuleSwitch(
+                                            value: _canDoJumping,
+                                            onChanged: (v) => setState(
+                                                () => _canDoJumping = v),
+                                          ),
+                                        ],
                                       ),
+                                      const SizedBox(height: 14),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              l10n.canPushupQuestion,
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                                height: 1.45,
+                                                color: OrixoColors.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          OrixoCapsuleSwitch(
+                                            value: _canDoStandardPushups,
+                                            onChanged: (v) => setState(() =>
+                                                _canDoStandardPushups = v),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
                                       const Divider(
                                           color: OrixoColors.borderSubtle),
                                       const SizedBox(height: 6),

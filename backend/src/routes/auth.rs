@@ -63,57 +63,60 @@ pub async fn request_otp(
     let _lang = validate_language(&payload.language)?;
     let client_ip = extract_client_ip(&headers, peer);
 
-    // 1. Atomic in-memory anti-spam guard (blocks concurrent bursts & IP rotation)
-    state.otp_limiter.check_and_record(&phone_e164, &client_ip)?;
+    // Enforce anti-spam rate limits strictly in production (bypassed only in dev mock mode)
+    if !state.config.mock_otp_enabled {
+        // 1. Atomic in-memory anti-spam guard (blocks concurrent bursts & IP rotation)
+        state.otp_limiter.check_and_record(&phone_e164, &client_ip)?;
 
-    // 2. Persistent DB-level 120-second cooldown check (survives restarts & multi-node)
-    let recent_remaining: Option<i64> = sqlx::query_scalar(
-        r#"
-        SELECT GREATEST(
-            1,
-            CEIL(EXTRACT(EPOCH FROM (created_at + make_interval(secs => $2) - NOW())))::bigint
+        // 2. Persistent DB-level 120-second cooldown check (survives restarts & multi-node)
+        let recent_remaining: Option<i64> = sqlx::query_scalar(
+            r#"
+            SELECT GREATEST(
+                1,
+                CEIL(EXTRACT(EPOCH FROM (created_at + make_interval(secs => $2) - NOW())))::bigint
+            )
+            FROM otp_codes
+            WHERE phone_e164 = $1
+              AND created_at > NOW() - make_interval(secs => $2)
+            ORDER BY created_at DESC
+            LIMIT 1
+            "#,
         )
-        FROM otp_codes
-        WHERE phone_e164 = $1
-          AND created_at > NOW() - make_interval(secs => $2)
-        ORDER BY created_at DESC
-        LIMIT 1
-        "#,
-    )
-    .bind(&phone_e164)
-    .bind(OTP_RESEND_COOLDOWN_SECS as f64)
-    .fetch_optional(&state.pool)
-    .await?;
+        .bind(&phone_e164)
+        .bind(OTP_RESEND_COOLDOWN_SECS as f64)
+        .fetch_optional(&state.pool)
+        .await?;
 
-    if let Some(remaining) = recent_remaining {
-        return Err(AppError::RateLimited {
-            message: format!(
-                "برای دریافت مجدد کد تایید لطفاً {remaining} ثانیه صبر کنید."
-            ),
-            retry_after_seconds: remaining,
-        });
-    }
+        if let Some(remaining) = recent_remaining {
+            return Err(AppError::RateLimited {
+                message: format!(
+                    "برای دریافت مجدد کد تایید لطفاً {remaining} ثانیه صبر کنید."
+                ),
+                retry_after_seconds: remaining,
+            });
+        }
 
-    // 3. Persistent DB-level hourly ceiling per phone number (prevents SMS panel drain)
-    let hourly_count: i64 = sqlx::query_scalar(
-        r#"
-        SELECT COUNT(*)
-        FROM otp_codes
-        WHERE phone_e164 = $1
-          AND created_at > NOW() - INTERVAL '1 hour'
-        "#,
-    )
-    .bind(&phone_e164)
-    .fetch_one(&state.pool)
-    .await?;
+        // 3. Persistent DB-level hourly ceiling per phone number (prevents SMS panel drain)
+        let hourly_count: i64 = sqlx::query_scalar(
+            r#"
+            SELECT COUNT(*)
+            FROM otp_codes
+            WHERE phone_e164 = $1
+              AND created_at > NOW() - INTERVAL '1 hour'
+            "#,
+        )
+        .bind(&phone_e164)
+        .fetch_one(&state.pool)
+        .await?;
 
-    if hourly_count >= OTP_MAX_PER_HOUR_PER_PHONE as i64 {
-        return Err(AppError::RateLimited {
-            message:
-                "سقف ارسال کد برای این شماره در ساعت گذشته پر شده است. لطفاً بعداً تلاش کنید."
-                    .to_string(),
-            retry_after_seconds: OTP_RESEND_COOLDOWN_SECS,
-        });
+        if hourly_count >= OTP_MAX_PER_HOUR_PER_PHONE as i64 {
+            return Err(AppError::RateLimited {
+                message:
+                    "سقف ارسال کد برای این شماره در ساعت گذشته پر شده است. لطفاً بعداً تلاش کنید."
+                        .to_string(),
+                retry_after_seconds: OTP_RESEND_COOLDOWN_SECS,
+            });
+        }
     }
 
     let code = generate_otp_code();

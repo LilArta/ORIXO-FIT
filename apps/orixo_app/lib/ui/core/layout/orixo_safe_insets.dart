@@ -65,3 +65,16 @@ VoidCallback listenForWebKeyboardDismiss(VoidCallback onClosed) {
   if (!kIsWeb) return () {};
   return platform_insets.registerPlatformKeyboardCloseListener(onClosed);
 }
+
+/// Registers a callback fired immediately when another browser window/tab
+/// (e.g. Owner Admin Console) mutates localStorage.
+VoidCallback listenForWebStorageSync(VoidCallback onChanged) {
+  if (!kIsWeb) return () {};
+  return platform_insets.registerPlatformStorageSyncListener(onChanged);
+}
+
+/// Registers a callback for real mobile gyroscope/tilt parallax (normalized -1..+1).
+VoidCallback listenForWebGyroTilt(void Function(double x, double y) onTilt) {
+  if (!kIsWeb) return () {};
+  return platform_insets.registerPlatformGyroListener(onTilt);
+}

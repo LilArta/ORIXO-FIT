@@ -15,6 +15,18 @@ external void _jsAddKeyboardCloseListener(JSFunction cb);
 @JS('__orixoRemoveKeyboardCloseListener')
 external void _jsRemoveKeyboardCloseListener(JSFunction cb);
 
+@JS('__orixoAddStorageSyncListener')
+external void _jsAddStorageSyncListener(JSFunction cb);
+
+@JS('__orixoRemoveStorageSyncListener')
+external void _jsRemoveStorageSyncListener(JSFunction cb);
+
+@JS('__orixoAddGyroListener')
+external void _jsAddGyroListener(JSFunction cb);
+
+@JS('__orixoRemoveGyroListener')
+external void _jsRemoveGyroListener(JSFunction cb);
+
 WebSafeInsetsData readPlatformWebSafeInsets() {
   try {
     final raw = _jsReadSafeInsets()?.toDart;
@@ -41,6 +53,40 @@ VoidCallback registerPlatformKeyboardCloseListener(VoidCallback onClosed) {
     return () {
       try {
         _jsRemoveKeyboardCloseListener(jsFn);
+      } catch (_) {}
+    };
+  } catch (_) {
+    return () {};
+  }
+}
+
+VoidCallback registerPlatformStorageSyncListener(VoidCallback onChanged) {
+  try {
+    final jsFn = (() {
+      onChanged();
+    }).toJS;
+    _jsAddStorageSyncListener(jsFn);
+    return () {
+      try {
+        _jsRemoveStorageSyncListener(jsFn);
+      } catch (_) {}
+    };
+  } catch (_) {
+    return () {};
+  }
+}
+
+VoidCallback registerPlatformGyroListener(
+  void Function(double x, double y) onTilt,
+) {
+  try {
+    final jsFn = ((JSNumber nx, JSNumber ny) {
+      onTilt(nx.toDartDouble, ny.toDartDouble);
+    }).toJS;
+    _jsAddGyroListener(jsFn);
+    return () {
+      try {
+        _jsRemoveGyroListener(jsFn);
       } catch (_) {}
     };
   } catch (_) {

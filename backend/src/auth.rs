@@ -75,6 +75,32 @@ impl FromRequestParts<AppState> for AuthUser {
     }
 }
 
+/// Fail-closed Axum extractor that allows ONLY users with `role == "admin"`.
+#[derive(Debug, Clone)]
+pub struct AdminUser {
+    #[allow(dead_code)]
+    pub user_id: Uuid,
+}
+
+impl FromRequestParts<AppState> for AdminUser {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let auth = AuthUser::from_request_parts(parts, state).await?;
+        if auth.role != "admin" {
+            return Err(AppError::Forbidden(
+                "Admin privileges required".to_string(),
+            ));
+        }
+        Ok(Self {
+            user_id: auth.user_id,
+        })
+    }
+}
+
 pub fn hash_password(password: &str) -> Result<String, AppError> {
     let salt = SaltString::generate(&mut OsRng);
     Argon2::default()

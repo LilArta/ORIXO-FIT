@@ -96,7 +96,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/auth/refresh", post(routes::auth::refresh_session))
         .route("/api/v1/auth/logout", post(routes::auth::logout))
         // Authenticated Profile & Onboarding routes
-        .route("/api/v1/me", get(routes::profile::get_me))
+        .route(
+            "/api/v1/me",
+            get(routes::profile::get_me).delete(routes::profile::delete_me),
+        )
         .route("/api/v1/me/onboarding", patch(routes::profile::update_onboarding))
         .route("/api/v1/me/language", patch(routes::profile::update_language))
         // 3D Exercise Catalog & Gender-Filtered Pre-Cache Manifest
@@ -104,6 +107,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route(
             "/api/v1/exercises/manifest/{gender}",
             get(routes::exercises::get_gender_manifest),
+        )
+        // Owner Admin Panel RBAC routes (fail-closed AdminUser extractor)
+        .route("/api/v1/admin/overview", get(routes::admin::get_overview))
+        .route(
+            "/api/v1/admin/users",
+            get(routes::admin::list_users).post(routes::admin::create_user),
+        )
+        .route(
+            "/api/v1/admin/users/{id}/role",
+            patch(routes::admin::update_user_role),
+        )
+        .route(
+            "/api/v1/admin/users/{id}",
+            axum::routing::delete(routes::admin::delete_user),
         )
         .layer(CompressionLayer::new())
         .layer(TimeoutLayer::with_status_code(

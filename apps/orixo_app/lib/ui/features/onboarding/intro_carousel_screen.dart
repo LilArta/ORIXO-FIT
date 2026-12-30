@@ -368,43 +368,19 @@ class _IntroCarouselScreenState extends State<IntroCarouselScreen>
                       child: Row(
                         children: [
                           Expanded(
-                            child: AnimatedOpacity(
-                              duration: const Duration(milliseconds: 260),
-                              opacity: isFirst ? 0.45 : 1.0,
-                              child: OrixoBounceTap(
-                                enabled: !isFirst,
-                                child: TactilePillButton(
-                                  key: const Key('intro_back_btn'),
-                                  height: 54,
-                                  onPressed: isFirst ? null : _goBack,
-                                  child: AnimatedSize(
-                                    duration: const Duration(milliseconds: 260),
-                                    curve: Curves.easeOutCubic,
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        OrixoArrowIcon(
-                                          isForward: false,
-                                          color: isFirst
-                                              ? OrixoColors.textMuted
-                                              : OrixoColors.voltLime,
-                                          size: 20,
-                                          strokeWidth: 2.8,
-                                        ),
-                                        if (!isFirst) ...[
-                                          const SizedBox(width: 8),
-                                          const Text(
-                                            'قبلی',
-                                            style: TextStyle(
-                                              fontSize: 14.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: OrixoColors.textPrimary,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
+                            child: OrixoBounceTap(
+                              enabled: !isFirst,
+                              child: TactilePillButton(
+                                key: const Key('intro_back_btn'),
+                                height: 54,
+                                onPressed: isFirst ? null : _goBack,
+                                child: OrixoArrowIcon(
+                                  isForward: false,
+                                  color: isFirst
+                                      ? const Color(0x5594A38A)
+                                      : OrixoColors.textPrimary,
+                                  size: 21,
+                                  strokeWidth: 2.85,
                                 ),
                               ),
                             ),

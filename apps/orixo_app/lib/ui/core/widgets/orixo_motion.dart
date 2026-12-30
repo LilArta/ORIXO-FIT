@@ -90,13 +90,13 @@ InputDecoration buildOrixoNotchedInputDecoration({
     floatingLabelBehavior: FloatingLabelBehavior.always,
     floatingLabelAlignment: FloatingLabelAlignment.start,
     alignLabelWithHint: true,
-    labelStyle: TextStyle(
-      color: focused ? OrixoColors.voltLime : OrixoColors.textSecondary,
+    labelStyle: const TextStyle(
+      color: OrixoColors.textPrimary,
       fontSize: 13.5,
       fontWeight: FontWeight.w800,
     ),
-    floatingLabelStyle: TextStyle(
-      color: focused ? OrixoColors.voltLime : OrixoColors.textSecondary,
+    floatingLabelStyle: const TextStyle(
+      color: OrixoColors.textPrimary,
       fontSize: 13.5,
       fontWeight: FontWeight.w800,
     ),
@@ -112,7 +112,7 @@ InputDecoration buildOrixoNotchedInputDecoration({
       padding: const EdgeInsetsDirectional.only(start: 14, end: 10),
       child: OrixoIcon(
         rightIcon,
-        color: iconColor ?? (focused ? OrixoColors.voltLime : OrixoColors.textMuted),
+        color: iconColor ?? OrixoColors.textPrimary,
         size: 20,
       ),
     ),
@@ -165,7 +165,7 @@ class OrixoNotchedBorderBox extends StatelessWidget {
         : (focused ? OrixoColors.voltLime : OrixoColors.borderSubtle);
     final labelColor = error
         ? const Color(0xFFFF6B6B)
-        : (focused ? OrixoColors.voltLime : OrixoColors.textSecondary);
+        : OrixoColors.textPrimary;
 
     return Stack(
       clipBehavior: Clip.none,
@@ -256,5 +256,73 @@ mixin OrixoKeyboardDismissMixin<T extends StatefulWidget>
     _removeWebKbListener?.call();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+}
+
+/// Sleek tactile capsule switch inspired by the dark CRM/Admin reference:
+/// - ON: Crisp Volt-Lime pill track with deep obsidian circular thumb (high contrast, never neon-on-neon)
+/// - OFF: Deep carbon pill track with clean off-white circular thumb
+class OrixoCapsuleSwitch extends StatelessWidget {
+  const OrixoCapsuleSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onChanged(!value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        width: 50,
+        height: 28,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          color: value ? OrixoColors.voltLime : const Color(0xFF282C25),
+          border: Border.all(
+            color: value ? const Color(0x55FFFFFF) : const Color(0x22FFFFFF),
+            width: 1,
+          ),
+          boxShadow: value
+              ? const [
+                  BoxShadow(
+                    color: Color(0x38C2FF0A),
+                    blurRadius: 10,
+                  ),
+                ]
+              : null,
+        ),
+        child: AnimatedAlign(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutBack,
+          alignment: value
+              ? AlignmentDirectional.centerEnd
+              : AlignmentDirectional.centerStart,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: 20,
+            height: 20,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: value ? const Color(0xFF0A0D07) : const Color(0xFFE6EEE0),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x66000000),
+                  blurRadius: 4,
+                  offset: Offset(0, 1.5),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

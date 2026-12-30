@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 abstract final class OrixoColors {
   static const Color bgObsidian = Color(0xFF070906);
   static const Color bgDeepest = Color(0xFF050605);
-  static const Color carbonTop = Color(0xFF171B14);
-  static const Color carbonBottom = Color(0xFF0D100B);
-  static const Color pillTop = Color(0xFF1C2118);
-  static const Color pillBottom = Color(0xFF0E110C);
+  static const Color carbonTop = Color(0xFF131710);
+  static const Color carbonBottom = Color(0xFF080A07);
+  static const Color pillTop = Color(0xFF151912);
+  static const Color pillBottom = Color(0xFF090C07);
 
   static const Color voltLime = Color(0xFFC2FF0A);
   static const Color voltLimeLight = Color(0xFFCCFF1A);
@@ -419,6 +419,7 @@ class TactileCarbonCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.borderRadius = 24,
     this.highlightBorder = false,
+    this.showBorder = true,
     this.onTap,
   });
 
@@ -426,6 +427,7 @@ class TactileCarbonCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final double borderRadius;
   final bool highlightBorder;
+  final bool showBorder;
   final VoidCallback? onTap;
 
   @override
@@ -441,20 +443,21 @@ class TactileCarbonCard extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [OrixoColors.carbonTop, OrixoColors.carbonBottom],
         ),
-        border: Border.all(
-          color: highlightBorder ? OrixoColors.voltLime : OrixoColors.borderSubtle,
-          width: highlightBorder ? 1.5 : 1,
-        ),
+        border: !showBorder
+            ? null
+            : highlightBorder
+                ? Border.all(color: OrixoColors.voltLime, width: 1.5)
+                : Border.all(color: const Color(0x14FFFFFF), width: 1),
         boxShadow: const [
           BoxShadow(
-            color: Color(0xB8000000),
-            offset: Offset(6, 8),
-            blurRadius: 18,
+            color: Color(0xD9000000),
+            offset: Offset(6, 9),
+            blurRadius: 20,
           ),
           BoxShadow(
-            color: Color(0x14B9FF18),
-            offset: Offset(-3, -3),
-            blurRadius: 10,
+            color: Color(0x16C2FF0A),
+            offset: Offset(-2, -2),
+            blurRadius: 9,
           ),
         ],
       ),
@@ -575,14 +578,14 @@ class TactilePillButton extends StatelessWidget {
         ),
         boxShadow: const [
           BoxShadow(
-            color: Color(0xB3000000),
-            offset: Offset(4, 5),
-            blurRadius: 10,
+            color: Color(0xD4000000),
+            offset: Offset(4, 6),
+            blurRadius: 14,
           ),
           BoxShadow(
-            color: Color(0x14B9FF18),
+            color: Color(0x18C2FF0A),
             offset: Offset(-2, -2),
-            blurRadius: 6,
+            blurRadius: 7,
           ),
         ],
       ),

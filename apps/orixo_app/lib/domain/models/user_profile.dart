@@ -103,6 +103,7 @@ class OrixoUser {
       };
 
   OrixoUser copyWith({
+    String? role,
     String? preferredLanguage,
     String? displayName,
     String? gender,
@@ -119,7 +120,7 @@ class OrixoUser {
   }) {
     return OrixoUser(
       id: id,
-      role: role,
+      role: role ?? this.role,
       preferredLanguage: preferredLanguage ?? this.preferredLanguage,
       authMode: authMode,
       phoneE164: phoneE164,
