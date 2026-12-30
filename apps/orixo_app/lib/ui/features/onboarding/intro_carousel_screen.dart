@@ -247,7 +247,7 @@ class _IntroCarouselScreenState extends State<IntroCarouselScreen> {
                         const SizedBox(height: 28),
 
                         // Exact Reference Bottom Dual Action Pills (Dark Back + Volt Next)
-                        // STRICT RTL ICON RULE: OrixoIcon keeps icons un-mirrored
+                        // Directional flow arrows follow RTL/LTR reading direction with chunky bold stroke
                         Row(
                           children: [
                             Expanded(
@@ -260,10 +260,11 @@ class _IntroCarouselScreenState extends State<IntroCarouselScreen> {
                                     context.go('/language');
                                   }
                                 },
-                                child: const OrixoIcon(
-                                  Icons.arrow_back_rounded,
+                                child: const OrixoArrowIcon(
+                                  isForward: false,
                                   color: OrixoColors.voltLime,
                                   size: 22,
+                                  strokeWidth: 2.9,
                                 ),
                               ),
                             ),
@@ -287,11 +288,12 @@ class _IntroCarouselScreenState extends State<IntroCarouselScreen> {
                                           ? l10n.getStartedBtn
                                           : l10n.nextBtn,
                                     ),
-                                    const SizedBox(width: 8),
-                                    const OrixoIcon(
-                                      Icons.arrow_forward_rounded,
+                                    const SizedBox(width: 10),
+                                    const OrixoArrowIcon(
+                                      isForward: true,
                                       color: OrixoColors.textOnVolt,
                                       size: 20,
+                                      strokeWidth: 3.0,
                                     ),
                                   ],
                                 ),

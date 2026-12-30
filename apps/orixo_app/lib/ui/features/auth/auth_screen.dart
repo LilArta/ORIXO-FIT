@@ -143,10 +143,11 @@ class _AuthScreenState extends State<AuthScreen> {
                               height: 40,
                               padding: const EdgeInsets.symmetric(horizontal: 12),
                               onPressed: () => context.go('/intro'),
-                              child: const OrixoIcon(
-                                Icons.arrow_back_rounded,
+                              child: const OrixoArrowIcon(
+                                isForward: false,
                                 color: OrixoColors.textPrimary,
                                 size: 20,
+                                strokeWidth: 2.8,
                               ),
                             ),
                             TactilePillButton(

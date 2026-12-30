@@ -60,25 +60,210 @@ ThemeData buildOrixoTheme() {
   );
 }
 
-/// STRICT ORIXO RTL RULE: Never mirror icons in Persian RTL mode.
-/// All icons keep their exact English/LTR orientation across every screen.
+/// STRICT ORIXO RTL RULE: Non-directional icons NEVER mirror in Persian RTL mode.
+/// Pass [bold: true] to visually thicken icon strokes to match ModamPro Bold/ExtraBold text.
 class OrixoIcon extends StatelessWidget {
   const OrixoIcon(
     this.icon, {
     super.key,
     this.size,
     this.color,
+    this.bold = false,
   });
 
   final IconData icon;
   final double? size;
   final Color? color;
+  final bool bold;
 
   @override
   Widget build(BuildContext context) {
+    final effectiveColor = color ?? OrixoColors.textPrimary;
     return Directionality(
       textDirection: TextDirection.ltr,
-      child: Icon(icon, size: size, color: color),
+      child: Icon(
+        icon,
+        size: size,
+        color: effectiveColor,
+        shadows: bold
+            ? [
+                Shadow(color: effectiveColor, offset: const Offset(0.45, 0)),
+                Shadow(color: effectiveColor, offset: const Offset(-0.45, 0)),
+                Shadow(color: effectiveColor, offset: const Offset(0, 0.45)),
+                Shadow(color: effectiveColor, offset: const Offset(0, -0.45)),
+              ]
+            : null,
+      ),
+    );
+  }
+}
+
+/// Chunky, high-craft directional navigation arrow matching ModamPro ExtraBold weight.
+/// Automatically points along reading flow:
+/// - Persian RTL: forward (`ادامه` / `بعدی`) points LEFT (`←`), back (`قبلی`) points RIGHT (`→`).
+/// - English LTR: forward (`Continue` / `Next`) points RIGHT (`→`), back (`Back`) points LEFT (`←`).
+class OrixoArrowIcon extends StatelessWidget {
+  const OrixoArrowIcon({
+    super.key,
+    required this.isForward,
+    this.size = 20,
+    this.strokeWidth = 2.85,
+    this.color = OrixoColors.textOnVolt,
+  });
+
+  final bool isForward;
+  final double size;
+  final double strokeWidth;
+  final Color color;
+
+  bool pointsLeftFor(TextDirection direction) {
+    final isRtl = direction == TextDirection.rtl;
+    return isForward ? isRtl : !isRtl;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final direction = Directionality.of(context);
+    final pointsLeft = pointsLeftFor(direction);
+
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _BoldArrowPainter(
+          pointsLeft: pointsLeft,
+          color: color,
+          strokeWidth: strokeWidth,
+        ),
+      ),
+    );
+  }
+}
+
+class _BoldArrowPainter extends CustomPainter {
+  const _BoldArrowPainter({
+    required this.pointsLeft,
+    required this.color,
+    required this.strokeWidth,
+  });
+
+  final bool pointsLeft;
+  final Color color;
+  final double strokeWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final w = size.width;
+    final h = size.height;
+    final cy = h * 0.5;
+    final padX = w * 0.16;
+    final headLen = w * 0.30;
+
+    if (pointsLeft) {
+      // Shaft
+      canvas.drawLine(Offset(w - padX, cy), Offset(padX + 1, cy), paint);
+      // Arrowhead pointing left
+      final head = Path()
+        ..moveTo(padX + headLen, cy - headLen)
+        ..lineTo(padX, cy)
+        ..lineTo(padX + headLen, cy + headLen);
+      canvas.drawPath(head, paint);
+    } else {
+      // Shaft
+      canvas.drawLine(Offset(padX, cy), Offset(w - padX - 1, cy), paint);
+      // Arrowhead pointing right
+      final head = Path()
+        ..moveTo(w - padX - headLen, cy - headLen)
+        ..lineTo(w - padX, cy)
+        ..lineTo(w - padX - headLen, cy + headLen);
+      canvas.drawPath(head, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BoldArrowPainter oldDelegate) =>
+      oldDelegate.pointsLeft != pointsLeft ||
+      oldDelegate.color != color ||
+      oldDelegate.strokeWidth != strokeWidth;
+}
+
+/// Smooth tactile transition wrapper whenever the app locale switches between FA (RTL) and EN (LTR).
+/// Uses a single AnimationController (never duplicates GoRouter's Navigator GlobalKey).
+class OrixoLocaleTransition extends StatefulWidget {
+  const OrixoLocaleTransition({
+    super.key,
+    required this.localeCode,
+    required this.child,
+  });
+
+  final String localeCode;
+  final Widget child;
+
+  @override
+  State<OrixoLocaleTransition> createState() => _OrixoLocaleTransitionState();
+}
+
+class _OrixoLocaleTransitionState extends State<OrixoLocaleTransition>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _anim;
+  late final Animation<double> _opacity;
+  late final Animation<double> _scale;
+  double _slideSign = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 360),
+      value: 1.0,
+    );
+    final curved = CurvedAnimation(parent: _anim, curve: Curves.easeOutCubic);
+    _opacity = Tween<double>(begin: 0.18, end: 1.0).animate(curved);
+    _scale = Tween<double>(begin: 0.972, end: 1.0).animate(curved);
+  }
+
+  @override
+  void didUpdateWidget(covariant OrixoLocaleTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.localeCode != widget.localeCode) {
+      _slideSign = widget.localeCode == 'fa' ? 1.0 : -1.0;
+      _anim.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _anim,
+      child: widget.child,
+      builder: (context, child) {
+        final t = Curves.easeOutCubic.transform(_anim.value);
+        final dx = (1.0 - t) * 14.0 * _slideSign;
+        return Opacity(
+          opacity: _opacity.value,
+          child: Transform.translate(
+            offset: Offset(dx, 0),
+            child: Transform.scale(
+              scale: _scale.value,
+              child: child,
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -217,7 +402,9 @@ class TactileCarbonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final box = Container(
+    final box = AnimatedContainer(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
       padding: padding,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(borderRadius),

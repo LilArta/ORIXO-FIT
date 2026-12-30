@@ -54,6 +54,10 @@ class _OrixoFitAppState extends State<OrixoFitApp> {
           ],
           theme: buildOrixoTheme(),
           routerConfig: _router,
+          builder: (context, child) => OrixoLocaleTransition(
+            localeCode: widget.controller.locale.languageCode,
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
     );

@@ -234,10 +234,11 @@ class LanguagePickerScreen extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(l10n.continueBtn),
-                              const SizedBox(width: 8),
-                              const OrixoIcon(
-                                Icons.arrow_forward_rounded,
-                                size: 19,
+                              const SizedBox(width: 10),
+                              const OrixoArrowIcon(
+                                isForward: true,
+                                size: 20,
+                                strokeWidth: 3.0,
                                 color: OrixoColors.textOnVolt,
                               ),
                             ],

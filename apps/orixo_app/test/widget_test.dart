@@ -22,6 +22,15 @@ void main() {
     expect(OrixoNumerals.smartFormat('684 حرکت', isPersianLocale: false), '684 حرکت');
   });
 
+  test('OrixoArrowIcon follows RTL/LTR reading direction with chunky bold stroke', () {
+    const forwardArrow = OrixoArrowIcon(isForward: true);
+    const backArrow = OrixoArrowIcon(isForward: false);
+    expect(forwardArrow.pointsLeftFor(TextDirection.rtl), isTrue);
+    expect(forwardArrow.pointsLeftFor(TextDirection.ltr), isFalse);
+    expect(backArrow.pointsLeftFor(TextDirection.rtl), isFalse);
+    expect(backArrow.pointsLeftFor(TextDirection.ltr), isTrue);
+  });
+
   testWidgets('First launch shows bilingual Language Picker with LTR-locked OrixoIcon',
       (tester) async {
     final controller = OrixoAppController();
