@@ -2,6 +2,8 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_DB: orixo_fit
       POSTGRES_USER: orixo
@@ -17,6 +19,8 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - orixo_redisdata:/data
@@ -31,32 +35,16 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+    ports:
+      - "127.0.0.1:8080:8080"
     environment:
       BIND_ADDR: 0.0.0.0:8080
       DATABASE_URL: postgres://orixo:${POSTGRES_PASSWORD}@postgres:5432/orixo_fit
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (min 32 chars) in .env}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://localhost}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080,http://localhost:3000,https://lilarta.github.io}
       MOCK_OTP_ENABLED: ${MOCK_OTP_ENABLED:-true}
       ASSETS_CDN_BASE: ${ASSETS_CDN_BASE:-https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/main/data}
-
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    depends_on:
-      - backend
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      ORIXO_DOMAIN: ${ORIXO_DOMAIN:?Set ORIXO_DOMAIN in .env}
-    volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./deploy/web_dist:/srv/orixo_web:ro
-      - orixo_caddy_data:/data
-      - orixo_caddy_config:/config
 
 volumes:
   orixo_pgdata:
   orixo_redisdata:
-  orixo_caddy_data:
-  orixo_caddy_config:

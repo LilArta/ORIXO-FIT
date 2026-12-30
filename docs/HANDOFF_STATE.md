@@ -42,10 +42,10 @@ This file captures the complete state, locked user decisions, and next steps so 
 
 ---
 
-## 3. Optional Local-Only Task Pending (VPS Deployment)
-Previously, the remote cloud VM could not reach the user's local SSH alias `lozh-vps` or local `~/Downloads`. Now that development is running **on the user's local machine**, if the user asks to deploy to their German VPS (`lozh-vps`):
-1. Back up the old `lozhbox` project/admin panel from `lozh-vps` into the user's local Downloads folder (`~/Downloads/` or Desktop Downloads) **before** removing it from the VPS.
-2. Deploy ORIXO-FIT (`docker-compose.yml` + `deploy/Caddyfile` + `deploy/deploy_to_lozh_vps.sh`) onto `lozh-vps` with automatic HTTPS so iPhone PWA + Camera AI (`Permissions-Policy: camera=(self)`) and the live Rust API work seamlessly on their custom domain.
+## 3. Local Development & Automatic GitHub Pages Deployment
+- **Live Web PWA Auto-Deploy**: Whenever Flutter changes under `apps/orixo_app/` are pushed to `main` (`git push origin main`), `.github/workflows/deploy-pages.yml` automatically runs `flutter build web --release --base-href="/ORIXO-FIT/"` and publishes `build/web` to the `gh-pages` branch so `https://lilarta.github.io/ORIXO-FIT/` updates automatically (~2 minutes).
+- **Local Flutter Preview**: Run `cd apps/orixo_app && flutter pub get && flutter run -d chrome`.
+- **Optional Local Backend (Docker)**: `docker-compose.yml` is configured for pure local development (Postgres `127.0.0.1:5432`, Redis `127.0.0.1:6379`, Rust API `127.0.0.1:8080`, no VPS/Caddy dependency). Run `docker compose up -d`.
 
 ---
 
