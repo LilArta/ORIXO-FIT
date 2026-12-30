@@ -25,7 +25,7 @@ This repository uses modular Agent Skills stored in `.agents/skills/` so both cl
 | **3D Exercises, Gender Offline Cache, Camera AI & BMI Skill Tree** | `orixo-3d-offline-camera` |
 
 ## Current Progress & Handoff
-> Read [`docs/HANDOFF_STATE.md`](docs/HANDOFF_STATE.md) before starting a new local chat for complete context, completed Phase 0 deliverables, locked user preferences, and immediate next steps.
+> Read [`docs/HANDOFF_STATE.md`](docs/HANDOFF_STATE.md) and [`docs/ROADMAP.md`](docs/ROADMAP.md) before starting a new local chat for complete context, completed Phase 0 deliverables, locked user preferences, and the detailed Phase 1 → Phase 5 roadmap.
 
 ## Phase Execution Order
 - **Phase 0 (COMPLETED)**: Foundation, 16 Skills, Monorepo (Flutter + Rust + Postgres/Redis), Persian-only 3-slide Intro Carousel (`/intro`), Focused Phone OTP Login with top mock SMS banner (`/auth`), Onboarding (`/profile-setup`: Gender + Height/Weight/BMI + Capability & Injuries), Gender-Filtered "System Awakening" Asset Pre-Cache Loading Bar (`/awakening`), Dashboard Shell (`/dashboard`), Live GitHub Pages PWA (`https://lilarta.github.io/ORIXO-FIT/`).
