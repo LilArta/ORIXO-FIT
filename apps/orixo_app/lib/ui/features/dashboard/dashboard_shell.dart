@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../core/layout/orixo_safe_insets.dart';
 import '../../core/state/app_controller.dart';
 import '../../core/theme/orixo_theme.dart';
+import '../../core/widgets/orixo_brand_mark.dart';
 import '../../core/widgets/orixo_motion.dart';
 import 'widgets/orixo_floating_navbar.dart';
 import 'widgets/profile_tab_view.dart';
@@ -275,13 +276,10 @@ class _DashboardShellState extends State<DashboardShell> {
                                 color: OrixoColors.voltLime, width: 2),
                           ),
                           child: const Center(
-                            child: Text(
-                              'OX',
-                              textDirection: TextDirection.ltr,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w900,
-                                color: OrixoColors.voltLime,
-                              ),
+                            child: OrixoBrandMark(
+                              key: Key('dashboard_brand_logo'),
+                              size: 25,
+                              color: OrixoColors.voltLime,
                             ),
                           ),
                         ),

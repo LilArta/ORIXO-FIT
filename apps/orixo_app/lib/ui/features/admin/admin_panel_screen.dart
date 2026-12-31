@@ -6,6 +6,7 @@ import '../../core/layout/orixo_safe_insets.dart';
 import '../../core/state/app_controller.dart';
 import '../../core/theme/orixo_theme.dart';
 import '../../core/utils/orixo_numerals.dart';
+import '../../core/widgets/orixo_brand_mark.dart';
 import '../../core/widgets/orixo_motion.dart';
 import 'widgets/admin_crm_widgets.dart';
 
@@ -667,14 +668,11 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                                         ),
                                       ),
                                       child: const Center(
-                                        child: Text(
-                                          'OX',
-                                          textDirection: TextDirection.ltr,
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w900,
-                                            fontSize: 13,
-                                            color: OrixoColors.textOnVolt,
-                                          ),
+                                        child: OrixoBrandMark(
+                                          key: Key('admin_brand_logo'),
+                                          size: 22,
+                                          color: OrixoColors.textOnVolt,
+                                          useSmallCut: true,
                                         ),
                                       ),
                                     ),

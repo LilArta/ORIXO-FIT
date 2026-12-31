@@ -237,9 +237,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1100));
     await tester.pumpAndSettle();
 
-    // Lands straight on Dashboard with saved name 'آرتا' (never asks for Profile Setup again!)
+    // Lands straight on Dashboard with saved name 'آرتا' and native Oryx Apex logo badge
     expect(find.text('ساخت پروفایل ورزشی شما'), findsNothing);
     expect(find.text('سلام آرتا'), findsOneWidget);
+    expect(find.byKey(const Key('dashboard_brand_logo')), findsOneWidget);
 
     // Live Admin Reset Profile Form -> instantly redirects to Profile Setup with previous name pre-filled!
     await controller.adminResetUserOnboarding('09121112233');
@@ -280,6 +281,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('پنل مدیریت اوریکسوفیت'), findsOneWidget);
+    expect(find.byKey(const Key('admin_brand_logo')), findsOneWidget);
 
     // Switch to Users tab and delete the test user from Owner Admin Panel
     await tester.tap(find.byKey(const Key('admin_tab_users')));

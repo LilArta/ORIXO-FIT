@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>ORIXO-FIT Logo</title><g transform="translate(-0.64 -3.47) scale(1.005)">
+  <title id="title">ORIXO-FIT Logo</title>
+  <g id="symbol" fill="#C2FF0A">
+    <!-- Left sweeping Oryx horn: continuous sculptural curve from V-chin to saber tip -->
+    <path d="M 115 234 C 55 198 22 148 28 88 C 32 56 44 34 62 20 C 62 66 70 112 96 146 C 103 155 109 164 115 172 Z"/>
+    <!-- Right sweeping Oryx horn (exact mirror around x=128) -->
+    <path d="M 141 234 C 201 198 234 148 228 88 C 224 56 212 34 194 20 C 194 66 186 112 160 146 C 153 155 147 164 141 172 Z"/>
+    <!-- Ascending Rank Apex Spearhead (exact 45-deg upper crown, optically centered) -->
+    <path d="M 128 36 L 166 74 L 128 126 L 90 74 Z"/>
+  </g>
+</g></svg>
