@@ -5,6 +5,7 @@ import '../../features/auth/auth_screen.dart';
 import '../../features/auth/suspended_screen.dart';
 import '../../features/dashboard/dashboard_shell.dart';
 import '../../features/onboarding/intro_carousel_screen.dart';
+import '../../features/onboarding/launch_screen.dart';
 import '../../features/onboarding/profile_setup_screen.dart';
 import '../state/app_controller.dart';
 
@@ -14,6 +15,7 @@ GoRouter buildAppRouter(OrixoAppController controller) {
     if (controller.isAuthenticated) {
       return controller.isOnboardingComplete ? '/dashboard' : '/profile-setup';
     }
+    if (!controller.launchSeen) return '/launch';
     return controller.introSeen ? '/auth' : '/intro';
   }
 
@@ -54,6 +56,10 @@ GoRouter buildAppRouter(OrixoAppController controller) {
       GoRoute(
         path: '/',
         redirect: (context, state) => resolveHomeLocation(),
+      ),
+      GoRoute(
+        path: '/launch',
+        builder: (context, state) => LaunchScreen(controller: controller),
       ),
       GoRoute(
         path: '/intro',

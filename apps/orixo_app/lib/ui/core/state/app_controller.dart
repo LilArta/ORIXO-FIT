@@ -140,7 +140,7 @@ class OrixoAppController extends ChangeNotifier {
   static const String _workoutPrefsKey = 'orixo_workout_prefs_v1';
   static const String _joinedEventsKey = 'orixo_joined_events_v1';
   static const String _avatarsByPhoneKey = 'orixo_avatars_by_phone_v1';
-  static const String _fullPackKeyPrefix = 'orixo_full_3d_pack_';
+  static const String _fullPackKeyPrefix = 'orixo_full_3d_pack_v2_';
 
   Locale _locale = const Locale('fa');
   Locale get locale => _locale;
@@ -152,6 +152,13 @@ class OrixoAppController extends ChangeNotifier {
 
   bool _introSeen = false;
   bool get introSeen => _introSeen;
+
+  bool _launchSeen = false;
+  bool get launchSeen => _launchSeen;
+
+  void markLaunchSeen() {
+    _launchSeen = true;
+  }
 
   String _selectedGender = 'male';
   String get selectedGender => _selectedGender;
@@ -183,7 +190,7 @@ class OrixoAppController extends ChangeNotifier {
   UserWorkoutPrefs _workoutPrefs = const UserWorkoutPrefs();
   UserWorkoutPrefs get workoutPrefs => _workoutPrefs;
 
-  final Set<String> _joinedEvents = {'event_streak_30'};
+  final Set<String> _joinedEvents = {};
   Set<String> get joinedEvents => Set.unmodifiable(_joinedEvents);
 
   final Map<String, String> _avatarsByPhone = {};
@@ -195,7 +202,7 @@ class OrixoAppController extends ChangeNotifier {
     return _avatarsByPhone[key];
   }
 
-  int _fullPackDownloadPercent = 13; // Starter ~13.2 MB / 104 MB pre-cached
+  int _fullPackDownloadPercent = 0; // Starts at 0.0 MB until user downloads
   int get fullPackDownloadPercent => _fullPackDownloadPercent;
   bool get isFullOfflinePackDownloaded => _fullPackDownloadPercent >= 100;
   bool _isDownloadingFullPack = false;
@@ -233,16 +240,28 @@ class OrixoAppController extends ChangeNotifier {
       } catch (_) {}
     }
 
-    // Load Registered Users Registry
+    // Load Registered Users Registry (and migrate legacy mock 120 XP on fresh accounts to 0)
     final store = await _loadProfilesStore(prefs);
     _registeredUsers.clear();
+    bool migratedLegacyXp = false;
     store.forEach((k, v) {
       if (v is Map<String, dynamic>) {
         try {
-          _registeredUsers[k] = OrixoUser.fromJson(v);
+          var u = OrixoUser.fromJson(v);
+          if (u.xp == 120 &&
+              u.streakDays == 0 &&
+              u.prCount == 0 &&
+              u.adherencePercent == 0) {
+            u = u.copyWith(xp: 0);
+            migratedLegacyXp = true;
+          }
+          _registeredUsers[k] = u;
         } catch (_) {}
       }
     });
+    if (migratedLegacyXp) {
+      await _persistRegisteredUsers(prefs);
+    }
 
     // Load Banned Phones
     final bannedList = prefs.getStringList(_bannedPhonesKey) ?? const [];
@@ -274,7 +293,7 @@ class OrixoAppController extends ChangeNotifier {
       } catch (_) {}
     }
     _fullPackDownloadPercent =
-        prefs.getInt('$_fullPackKeyPrefix$_selectedGender') ?? 13;
+        prefs.getInt('$_fullPackKeyPrefix$_selectedGender') ?? 0;
 
     // Load Active Session (keep suspended session loaded so router locks entire website on /suspended!)
     final userJson = prefs.getString('orixo_user_json');
@@ -287,10 +306,19 @@ class OrixoAppController extends ChangeNotifier {
         final key = _profileStorageKeyFor(loaded);
         if (key != null && _registeredUsers.containsKey(key)) {
           loaded = _registeredUsers[key]!;
-        } else if (key != null) {
-          _registeredUsers[key] = loaded;
-          await _persistRegisteredUsers(prefs);
+        } else {
+          if (loaded.xp == 120 &&
+              loaded.streakDays == 0 &&
+              loaded.prCount == 0 &&
+              loaded.adherencePercent == 0) {
+            loaded = loaded.copyWith(xp: 0);
+          }
+          if (key != null) {
+            _registeredUsers[key] = loaded;
+            await _persistRegisteredUsers(prefs);
+          }
         }
+        await prefs.setString('orixo_user_json', jsonEncode(loaded.toJson()));
         _session = AuthSession(
           accessToken: accessToken,
           refreshToken: refreshToken,
@@ -334,7 +362,7 @@ class OrixoAppController extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('orixo_gender', gender);
     _silentCachePercent = prefs.getInt('orixo_cache_pct_$gender') ?? 0;
-    _fullPackDownloadPercent = prefs.getInt('$_fullPackKeyPrefix$gender') ?? 13;
+    _fullPackDownloadPercent = prefs.getInt('$_fullPackKeyPrefix$gender') ?? 0;
     if (_session != null && _session!.user.gender != gender) {
       final updated = _session!.user.copyWith(gender: gender);
       await setSession(AuthSession(
@@ -577,11 +605,14 @@ class OrixoAppController extends ChangeNotifier {
   }
 
   Future<void> clearOffline3DCache() async {
+    _cacheTimer?.cancel();
     _fullPackTimer?.cancel();
     _isDownloadingFullPack = false;
-    _fullPackDownloadPercent = 13; // Keeps 13.2 MB core starter catalog/rig
+    _silentCachePercent = 0;
+    _fullPackDownloadPercent = 0;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('$_fullPackKeyPrefix$_selectedGender', 13);
+    await prefs.setInt('orixo_cache_pct_$_selectedGender', 0);
+    await prefs.setInt('$_fullPackKeyPrefix$_selectedGender', 0);
     notifyListeners();
   }
 

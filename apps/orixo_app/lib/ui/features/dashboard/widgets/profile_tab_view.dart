@@ -303,13 +303,16 @@ class _ProfileTabViewState extends State<ProfileTabView> {
     final bmiMeta = _bmiCategory(bmi);
     final bmiFrac = ((bmi - 15.0) / (36.0 - 15.0)).clamp(0.04, 0.96);
 
-    final xp = user?.xp ?? 120;
+    final xp = user?.xp ?? 0;
     const xpTarget = 500;
-    final xpFrac = (xp / xpTarget).clamp(0.05, 1.0);
+    final xpFrac = (xp / xpTarget).clamp(0.0, 1.0);
+    final streakDays = user?.streakDays ?? 0;
+    final prCount = user?.prCount ?? 0;
+    final adherence = user?.adherencePercent ?? 0;
 
     final gender = user?.gender ?? widget.controller.selectedGender;
     final packPct = widget.controller.fullPackDownloadPercent;
-    final cachedMb = (packPct / 100.0 * 104.0).clamp(13.2, 104.0);
+    final cachedMb = (packPct / 100.0 * 104.0).clamp(0.0, 104.0);
 
     final jointOptions = [
       ('wrist', l10n.jointWrist),
@@ -567,30 +570,36 @@ class _ProfileTabViewState extends State<ProfileTabView> {
               ),
               const SizedBox(height: 16),
 
-              // 3 Mini Bento Stats
-              const Row(
+              // 3 Mini Bento Stats (real user metrics — 0 for brand-new accounts)
+              Row(
                 children: [
                   Expanded(
                     child: _MiniStatTile(
-                      value: '14',
+                      value: '$streakDays',
                       label: 'روز متوالی',
-                      accent: OrixoColors.voltLime,
+                      accent: streakDays > 0
+                          ? OrixoColors.voltLime
+                          : OrixoColors.textSecondary,
                     ),
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: _MiniStatTile(
-                      value: '+3 PR',
+                      value: prCount > 0 ? '+$prCount PR' : '0 PR',
                       label: 'رکورد جدید',
-                      accent: Color(0xFF7B7EF8),
+                      accent: prCount > 0
+                          ? const Color(0xFF7B7EF8)
+                          : OrixoColors.textSecondary,
                     ),
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: _MiniStatTile(
-                      value: '95%',
+                      value: '$adherence%',
                       label: 'پایبندی',
-                      accent: OrixoColors.textPrimary,
+                      accent: adherence > 0
+                          ? OrixoColors.textPrimary
+                          : OrixoColors.textSecondary,
                     ),
                   ),
                 ],
@@ -898,23 +907,33 @@ class _ProfileTabViewState extends State<ProfileTabView> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    widget.controller.isFullOfflinePackDownloaded
-                        ? 'کل ۶۸۴ حرکت آفلاین آماده است'
-                        : 'پک پایه آفلاین آماده است',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: OrixoColors.textSecondary,
-                      fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Text(
+                      widget.controller.isFullOfflinePackDownloaded
+                          ? 'کل ۶۸۴ حرکت آفلاین آماده است'
+                          : widget.controller.isDownloadingFullPack
+                              ? 'در حال دانلود پک ۶۸۴ حرکت...'
+                              : packPct == 0
+                                  ? 'حافظه آفلاین خالی است'
+                                  : 'پک پایه آفلاین آماده است',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: OrixoColors.textSecondary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     '${cachedMb.toStringAsFixed(1)} / 104 MB',
                     textDirection: TextDirection.ltr,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w900,
-                      color: OrixoColors.voltLime,
+                      color: packPct == 0
+                          ? OrixoColors.textMuted
+                          : OrixoColors.voltLime,
                     ),
                   ),
                 ],
@@ -923,7 +942,7 @@ class _ProfileTabViewState extends State<ProfileTabView> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(999),
                 child: LinearProgressIndicator(
-                  value: (packPct / 100.0).clamp(0.13, 1.0),
+                  value: (packPct / 100.0).clamp(0.0, 1.0),
                   minHeight: 8,
                   backgroundColor: const Color(0x1EFFFFFF),
                   valueColor:
@@ -963,16 +982,37 @@ class _ProfileTabViewState extends State<ProfileTabView> {
                   Expanded(
                     flex: 2,
                     child: TactilePillButton(
+                      key: const Key('profile_clear_cache_btn'),
                       height: 44,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
-                      onPressed: () =>
-                          widget.controller.clearOffline3DCache(),
-                      child: const Text(
-                        'پاک‌سازی کش',
+                      onPressed: (packPct == 0 &&
+                              !widget.controller.isDownloadingFullPack)
+                          ? null
+                          : () async {
+                              await widget.controller.clearOffline3DCache();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    backgroundColor: OrixoColors.carbonTop,
+                                    content: Text(
+                                      'حافظه کش مدل 3D با موفقیت پاک‌سازی شد (0.0 MB)',
+                                      style: TextStyle(
+                                        color: OrixoColors.voltLime,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                      child: Text(
+                        packPct == 0 ? 'کش خالی است' : 'پاک‌سازی کش',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: OrixoColors.textSecondary,
+                          color: packPct == 0
+                              ? OrixoColors.textMuted
+                              : OrixoColors.textSecondary,
                         ),
                       ),
                     ),

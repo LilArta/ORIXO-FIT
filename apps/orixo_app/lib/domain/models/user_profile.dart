@@ -19,6 +19,9 @@ class OrixoUser {
     this.onboardingCompleted = false,
     this.hunterRank = 'E',
     this.xp = 0,
+    this.streakDays = 0,
+    this.prCount = 0,
+    this.adherencePercent = 0,
   });
 
   final String id;
@@ -40,6 +43,9 @@ class OrixoUser {
   final bool onboardingCompleted;
   final String hunterRank;
   final int xp;
+  final int streakDays;
+  final int prCount;
+  final int adherencePercent;
 
   String get effectiveName {
     if (displayName != null && displayName!.trim().isNotEmpty) {
@@ -77,6 +83,9 @@ class OrixoUser {
       onboardingCompleted: json['onboarding_completed'] as bool? ?? false,
       hunterRank: json['hunter_rank']?.toString() ?? 'E',
       xp: (json['xp'] as num?)?.toInt() ?? 0,
+      streakDays: (json['streak_days'] as num?)?.toInt() ?? 0,
+      prCount: (json['pr_count'] as num?)?.toInt() ?? 0,
+      adherencePercent: (json['adherence_percent'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -100,6 +109,9 @@ class OrixoUser {
         'onboarding_completed': onboardingCompleted,
         'hunter_rank': hunterRank,
         'xp': xp,
+        'streak_days': streakDays,
+        'pr_count': prCount,
+        'adherence_percent': adherencePercent,
       };
 
   OrixoUser copyWith({
@@ -117,6 +129,9 @@ class OrixoUser {
     bool? onboardingCompleted,
     String? hunterRank,
     int? xp,
+    int? streakDays,
+    int? prCount,
+    int? adherencePercent,
   }) {
     return OrixoUser(
       id: id,
@@ -138,6 +153,9 @@ class OrixoUser {
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       hunterRank: hunterRank ?? this.hunterRank,
       xp: xp ?? this.xp,
+      streakDays: streakDays ?? this.streakDays,
+      prCount: prCount ?? this.prCount,
+      adherencePercent: adherencePercent ?? this.adherencePercent,
     );
   }
 }

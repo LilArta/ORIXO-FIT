@@ -32,72 +32,66 @@ void main() {
   });
 
   testWidgets(
-      'Full end-to-end flow: Intro -> Phone Focus -> 5-digit OTP + 2m cooldown -> Profile Setup (no jumping/awakening) -> Floating Navbar Dashboard',
+      'Full end-to-end flow: Figma Launch -> 3 Intro Slides -> Phone Auth -> 5-digit OTP -> Profile Setup -> Floating Navbar Dashboard',
       (tester) async {
     final controller = OrixoAppController();
     addTearDown(controller.dispose);
     await controller.init();
 
     await tester.pumpWidget(OrixoFitApp(controller: controller));
+    // Screen 00: Launch screen shows overline & brand symbol before advancing to Intro
+    expect(find.text('ORIXOFIT  /  PERFORMANCE'), findsOneWidget);
+    expect(find.byKey(const Key('launch_brand_symbol')), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
-    // Slide 1 -> Slide 2 -> Slide 3 -> Back -> Forward -> Start
-    expect(find.text('تمرین حرفه‌ای، بدون محدودیت'), findsOneWidget);
+    // Screens 01 -> 02 -> 03 -> dot navigation -> Start
+    expect(find.text('برنامهٔ تو،\nبا ریتم خودت'), findsOneWidget);
+    expect(find.text('برنامهٔ شخصی'), findsOneWidget);
     await tester.tap(find.byKey(const Key('intro_next_btn')));
     await tester.pumpAndSettle();
-    expect(find.text('محاسبه دقیق، حتی برای غذاهای ایرانی'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('intro_next_btn')));
-    await tester.pumpAndSettle();
-    expect(find.text('هر تمرین یک مرحله بالاتر'), findsOneWidget);
-    expect(find.text('XP 2,450'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('intro_back_btn')));
-    await tester.pumpAndSettle();
-    expect(find.text('محاسبه دقیق، حتی برای غذاهای ایرانی'), findsOneWidget);
+    expect(find.text('بشقابت را بشناس،\nآگاهانه انتخاب کن'), findsOneWidget);
+    expect(find.text('اسکن غذا با AI'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('intro_next_btn')));
     await tester.pumpAndSettle();
+    expect(find.text('هر روز یک قدم،\nبا فرم درست‌تر'), findsOneWidget);
+    expect(find.text('بررسی فرم با AI'), findsOneWidget);
+
+    // Pagination dot jump back to slide 2 -> forward -> Start
+    await tester.tap(find.byKey(const Key('intro_dot_1')));
+    await tester.pumpAndSettle();
+    expect(find.text('بشقابت را بشناس،\nآگاهانه انتخاب کن'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('intro_next_btn')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('intro_next_btn')));
     await tester.pumpAndSettle();
 
-    // Auth screen: verify circular back button (46x46), English ORIXO-FIT greeting & floating pills
-    expect(find.text('خوش اومدی به'), findsOneWidget);
-    expect(find.text('ORIXO-FIT'), findsOneWidget);
-    expect(find.text('تمرین هوشمند 3D'), findsOneWidget);
-    expect(find.text('چالش و ارتقای سطح'), findsOneWidget);
-    final backSize = tester.getSize(find.byKey(const Key('auth_back_btn')));
-    expect(backSize.width, 46.0);
-    expect(backSize.height, 46.0);
+    // Screen 05: Phone Login (`18:31`)
+    expect(find.text('مسیرت از اینجا شروع می‌شه'), findsOneWidget);
+    expect(find.text('شماره موبایل'), findsOneWidget);
+    expect(find.text('IR'), findsOneWidget);
+    expect(find.text('دریافت کد ورود'), findsOneWidget);
 
     final phoneField =
         tester.widget<TextField>(find.byKey(const Key('phone_input_field')));
     expect(phoneField.controller?.text, isEmpty);
 
-    // Tapping phone field enters smooth distraction-free focus mode while floating pills STAY VISIBLE!
-    await tester.tap(find.byKey(const Key('phone_input_field')));
-    await tester.pumpAndSettle();
-    expect(find.text('ORIXO-FIT'), findsNothing);
-    expect(find.byKey(const Key('send_otp_btn')), findsNothing);
-    expect(find.text('شماره موبایل'), findsOneWidget);
-    expect(find.text('تمرین هوشمند 3D'), findsOneWidget);
-
-    // Enter mobile number and submit Done -> returns smoothly to full login view
+    // Enter mobile number and submit Done -> dismisses keyboard cleanly
     await tester.enterText(
         find.byKey(const Key('phone_input_field')), '09121112233');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.text('ORIXO-FIT'), findsOneWidget);
-    expect(find.byKey(const Key('send_otp_btn')), findsOneWidget);
 
-    // Request OTP -> switches cleanly to Stage 2 (Dot-Matrix + Shield Radar + Edit Pencil, NO torso pills!)
+    // Request OTP -> switches cleanly to Screen 06 (`18:61`)
     await tester.tap(find.byKey(const Key('send_otp_btn')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('mock_otp_top_banner')), findsOneWidget);
-    expect(find.text('تایید هویت سریع'), findsOneWidget);
-    expect(find.text('کد ۵ رقمی پیامک‌شده را وارد کنید'), findsOneWidget);
-    expect(find.byKey(const ValueKey('edit_phone_pencil_icon')), findsOneWidget);
-    expect(find.text('تمرین هوشمند 3D'), findsNothing);
+    expect(find.text('کد رو وارد کن'), findsOneWidget);
+    expect(find.text('کد پنج‌رقمی پیامک‌شده رو وارد کن.'), findsOneWidget);
+    expect(find.text('دریافت مجدد کد'), findsOneWidget);
+    expect(find.text('ویرایش شماره'), findsOneWidget);
 
     final resendBtn =
         tester.widget<TextButton>(find.byKey(const Key('resend_otp_btn')));
@@ -116,11 +110,11 @@ void main() {
     );
     expect(fiveDigitCode.length, 5);
 
-    // Enter the 5-digit code -> auto-triggers orbit/converge/checkmark animation -> navigates to Profile Setup
+    // Enter the 5-digit code -> runs Checking0..8 pentagon orbit -> checkmark -> Profile Setup
     await tester.enterText(
         find.byKey(const Key('otp_input_field')), fiveDigitCode);
-    await tester.pump(const Duration(milliseconds: 1300));
-    await tester.pump(const Duration(milliseconds: 1100));
+    await tester.pump(const Duration(milliseconds: 1250));
+    await tester.pump(const Duration(milliseconds: 700));
     await tester.pumpAndSettle();
 
     // Profile Setup screen checks:
@@ -165,6 +159,9 @@ void main() {
 
     final profileList = find.byKey(const ValueKey('profile_tab_listview'));
     expect(find.byKey(const Key('profile_avatar_picker_btn')), findsOneWidget);
+    expect(find.text('0 / 500 XP'), findsOneWidget);
+    expect(find.text('0 PR'), findsOneWidget);
+    expect(find.text('0%'), findsOneWidget);
     expect(find.text('ثبت وزن امروز'), findsNothing);
     expect(find.text('اتصال به مربی'), findsNothing);
 
@@ -182,6 +179,25 @@ void main() {
       const Offset(0, -250),
     );
     expect(find.text('مدیریت حافظه آفلاین 3D'), findsOneWidget);
+    expect(find.text('0.0 / 104 MB'), findsOneWidget);
+    expect(find.text('حافظه آفلاین خالی است'), findsOneWidget);
+
+    await tester.dragUntilVisible(
+      find.byKey(const Key('profile_download_offline_btn')),
+      profileList,
+      const Offset(0, -150),
+    );
+    await tester.ensureVisible(
+      find.byKey(const Key('profile_download_offline_btn')),
+    );
+    await tester.tap(find.byKey(const Key('profile_download_offline_btn')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('0.0 / 104 MB'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('profile_clear_cache_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('0.0 / 104 MB'), findsOneWidget);
+    expect(find.text('حافظه آفلاین خالی است'), findsOneWidget);
 
     await tester.dragUntilVisible(
       find.text('تنظیمات تمرین و اپلیکیشن'),
@@ -202,6 +218,10 @@ void main() {
       profileList,
       const Offset(0, -200),
     );
+    await tester.ensureVisible(
+      find.byKey(const Key('event_toggle_event_pushup_500')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('event_toggle_event_pushup_500')));
     await tester.pumpAndSettle();
     expect(find.text('در حال انجام ✓'), findsOneWidget);
@@ -213,7 +233,7 @@ void main() {
     );
     await tester.tap(find.text('خروج از حساب'));
     await tester.pumpAndSettle();
-    expect(find.text('ORIXO-FIT'), findsOneWidget);
+    expect(find.text('مسیرت از اینجا شروع می‌شه'), findsOneWidget);
 
     await tester.enterText(
         find.byKey(const Key('phone_input_field')), '09121112233');
@@ -298,7 +318,7 @@ void main() {
     // Exit Admin Panel -> since active user was deleted, lands on Auth screen
     await tester.tap(find.byKey(const Key('admin_exit_btn')));
     await tester.pumpAndSettle();
-    expect(find.text('ORIXO-FIT'), findsOneWidget);
+    expect(find.text('مسیرت از اینجا شروع می‌شه'), findsOneWidget);
 
     // Re-login with deleted phone -> treated as brand-new user -> opens Profile Setup!
     await tester.enterText(

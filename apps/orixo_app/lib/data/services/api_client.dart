@@ -141,7 +141,7 @@ class OrixoApiClient {
           authMode: 'phone_otp',
           phoneE164: phone,
           hunterRank: 'E',
-          xp: 120,
+          xp: 0,
         ),
       );
     }
@@ -191,7 +191,7 @@ class OrixoApiClient {
           email: email,
           displayName: username,
           hunterRank: 'E',
-          xp: 120,
+          xp: 0,
         ),
       );
     }
@@ -234,7 +234,7 @@ class OrixoApiClient {
           email: identifier.contains('@') ? identifier : '$identifier@orixo.fit',
           displayName: identifier,
           hunterRank: 'E',
-          xp: 120,
+          xp: 0,
         ),
       );
     }
