@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <base href="/ORIXO-FIT/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="ORIXO-FIT — 684 3D Exercises, Solo Leveling Camera AI & Pro Coaching">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#050605">
+
+  <!-- iOS Safari PWA full-screen meta tags -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ORIXO-FIT">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+
+  <link rel="icon" href="favicon.ico" sizes="any"/>
+  <link rel="icon" type="image/png" href="favicon.png"/>
+  <title>ORIXO-FIT</title>
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    :root {
+      --orixo-sat: env(safe-area-inset-top, 0px);
+      --orixo-sab: env(safe-area-inset-bottom, 0px);
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      min-height: 100lvh;
+      background-color: #050605;
+      color: #F6FAF0;
+      overscroll-behavior: none;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #orixo-safe-probe {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 0;
+      height: 0;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      visibility: hidden;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="orixo-safe-probe" aria-hidden="true"></div>
+  <script>
+    (function () {
+      function isIosDevice() {
+        var ua = navigator.userAgent || '';
+        return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      }
+
+      function isStandalonePwa() {
+        try {
+          return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+            window.navigator.standalone === true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      window.__orixoReadSafeInsets = function () {
+        var probe = document.getElementById('orixo-safe-probe');
+        var top = 0;
+        var bottom = 0;
+        if (probe) {
+          var cs = window.getComputedStyle(probe);
+          top = parseFloat(cs.paddingTop) || 0;
+          bottom = parseFloat(cs.paddingBottom) || 0;
+        }
+        return JSON.stringify({
+          top: top,
+          bottom: bottom,
+          isIos: isIosDevice(),
+          isStandalone: isStandalonePwa(),
+          screenHeight: window.screen ? window.screen.height : 0
+        });
+      };
+
+      // Reliable iOS Safari / PWA keyboard dismissal detection (e.g. tapping the iOS ✓ Done key)
+      var listeners = [];
+      var maxVvHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      var keyboardWasOpen = false;
+
+      function notifyKeyboardClosed() {
+        for (var i = 0; i < listeners.length; i++) {
+          try { listeners[i](); } catch (e) {}
+        }
+      }
+
+      window.__orixoAddKeyboardCloseListener = function (cb) {
+        listeners.push(cb);
+      };
+
+      window.__orixoRemoveKeyboardCloseListener = function (cb) {
+        var idx = listeners.indexOf(cb);
+        if (idx !== -1) listeners.splice(idx, 1);
+      };
+
+      // Cross-window localStorage live sync (Admin Console <-> App Preview)
+      var storageListeners = [];
+      window.__orixoAddStorageSyncListener = function (cb) {
+        storageListeners.push(cb);
+      };
+      window.__orixoRemoveStorageSyncListener = function (cb) {
+        var idx = storageListeners.indexOf(cb);
+        if (idx !== -1) storageListeners.splice(idx, 1);
+      };
+      window.addEventListener('storage', function () {
+        for (var i = 0; i < storageListeners.length; i++) {
+          try { storageListeners[i](); } catch (e) {}
+        }
+      });
+
+      // Gyroscope / DeviceOrientation tilt stream for subtle 3D parallax on mobile PWA.
+      // Never prompts on Dashboard; on iOS prompts at most ONCE (persisted in localStorage).
+      var gyroListeners = [];
+      var gyroAttached = false;
+      var gyroHookRegistered = false;
+      var MOTION_KEY = 'orixo_motion_prompted_v2';
+
+      function handleOrientation(e) {
+        if (e.gamma == null || e.beta == null || gyroListeners.length === 0) return;
+        var nx = Math.max(-1, Math.min(1, e.gamma / 32));
+        var ny = Math.max(-1, Math.min(1, (e.beta - 45) / 35));
+        for (var i = 0; i < gyroListeners.length; i++) {
+          try { gyroListeners[i](nx, ny); } catch (err) {}
+        }
+      }
+
+      function attachOrientationIfNeeded() {
+        if (gyroAttached || !window.DeviceOrientationEvent) return;
+        if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+          // On iOS Safari/PWA, only prompt once ever, and only when a gyro screen is active.
+          var alreadyPrompted = false;
+          try { alreadyPrompted = window.localStorage.getItem(MOTION_KEY) === '1'; } catch (e) {}
+          if (alreadyPrompted || gyroHookRegistered) return;
+          gyroHookRegistered = true;
+          window.addEventListener('touchend', function reqOnce() {
+            window.removeEventListener('touchend', reqOnce);
+            if (gyroListeners.length === 0) {
+              gyroHookRegistered = false;
+              return;
+            }
+            try { window.localStorage.setItem(MOTION_KEY, '1'); } catch (e) {}
+            window.DeviceOrientationEvent.requestPermission()
+              .then(function (state) {
+                if (state === 'granted' && !gyroAttached) {
+                  gyroAttached = true;
+                  window.addEventListener('deviceorientation', handleOrientation);
+                }
+              })
+              .catch(function () {});
+          }, { passive: true });
+        } else {
+          gyroAttached = true;
+          window.addEventListener('deviceorientation', handleOrientation);
+        }
+      }
+
+      window.__orixoAddGyroListener = function (cb) {
+        gyroListeners.push(cb);
+        attachOrientationIfNeeded();
+      };
+      window.__orixoRemoveGyroListener = function (cb) {
+        var idx = gyroListeners.indexOf(cb);
+        if (idx !== -1) gyroListeners.splice(idx, 1);
+      };
+
+      // Client-side avatar image picker: center-crops & compresses to 256x256 JPEG base64
+      // so iPhone 12MP photos stay tiny (~18 KB) and persist cleanly in localStorage.
+      window.__orixoPickAvatarImage = function (onDone) {
+        try {
+          var input = document.createElement('input');
+          input.type = 'file';
+          input.accept = 'image/*';
+          input.style.display = 'none';
+          document.body.appendChild(input);
+
+          var cleaned = false;
+          function cleanup() {
+            if (cleaned) return;
+            cleaned = true;
+            if (input.parentNode) input.parentNode.removeChild(input);
+          }
+
+          input.onchange = function () {
+            var file = input.files && input.files[0];
+            if (!file) {
+              cleanup();
+              onDone('');
+              return;
+            }
+            var reader = new FileReader();
+            reader.onload = function (ev) {
+              var img = new Image();
+              img.onload = function () {
+                try {
+                  var size = 256;
+                  var canvas = document.createElement('canvas');
+                  canvas.width = size;
+                  canvas.height = size;
+                  var ctx = canvas.getContext('2d');
+                  var minSide = Math.min(img.width, img.height);
+                  var sx = (img.width - minSide) / 2;
+                  var sy = (img.height - minSide) / 2;
+                  ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+                  var dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+                  var base64 = dataUrl.split(',')[1] || '';
+                  cleanup();
+                  onDone(base64);
+                } catch (e) {
+                  cleanup();
+                  onDone('');
+                }
+              };
+              img.onerror = function () {
+                cleanup();
+                onDone('');
+              };
+              img.src = ev.target.result;
+            };
+            reader.onerror = function () {
+              cleanup();
+              onDone('');
+            };
+            reader.readAsDataURL(file);
+          };
+
+          input.click();
+        } catch (e) {
+          onDone('');
+        }
+      };
+
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', function () {
+          var h = window.visualViewport.height;
+          if (h > maxVvHeight) maxVvHeight = h;
+          var diff = maxVvHeight - h;
+          if (diff > 110) {
+            keyboardWasOpen = true;
+          } else if (keyboardWasOpen && diff < 60) {
+            keyboardWasOpen = false;
+            notifyKeyboardClosed();
+          }
+        });
+      }
+
+      document.addEventListener('focusout', function (ev) {
+        var tag = ev.target && ev.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') {
+          setTimeout(function () {
+            var ae = document.activeElement;
+            var activeTag = ae && ae.tagName;
+            if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') {
+              keyboardWasOpen = false;
+              notifyKeyboardClosed();
+            }
+          }, 70);
+        }
+      }, true);
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
